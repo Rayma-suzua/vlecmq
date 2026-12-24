@@ -3511,7 +3511,7 @@ html {
     scrollbar-color: var(--border) transparent;
 }
 /*------------------*/
-/* ===== ФИЛЬТР ПЕРСОНАЖЕЙ (широкий, с группами) ===== */
+/* ФИЛЬТР ПЕРСОНАЖЕЙ */
 .chars-filter-panel {
     position: sticky;
     top: 80px;
@@ -3573,22 +3573,18 @@ html {
     font-size: 13px;
 }
 /*------------------*/
-/* ===== ФИКС ФИЛЬТРА: прокрутка и группа на всю ширину ===== */
+/* ФИКС ФИЛЬТРА */
 
-/* прокрутка работает независимо от того, block или flex поставил JS */
 .chars-filter-inner {
     max-height: calc(100vh - 230px);
     overflow-y: auto;
     padding-right: 6px;
     margin-bottom: 12px;
 }
-
-/* если в секции одна группа (как «Произведения»), она занимает обе колонки */
 .filter-group:only-child {
     grid-column: 1 / -1;
 }
 
-/* галочка прижата к первой строке, длинные названия переносятся ровно */
 .filter-group .chars-filter-tag {
     align-items: flex-start;
     line-height: 1.35;
@@ -3603,3 +3599,4 @@ html {
     min-width: 0;
     overflow-wrap: anywhere;
 }
+/*------------------*/

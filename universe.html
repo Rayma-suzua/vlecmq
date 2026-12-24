@@ -75,7 +75,6 @@
     <div class="chars-filter-panel" id="charsFilterPanel">
       <button class="chars-filter-toggle" id="charsFilterToggle">☷</button>
       <div class="chars-filter-content" id="charsFilterContent" style="display:none">
-        <div class="chars-filter-title">Фильтр по тегам</div>
         <div id="charsFilterInner" class="chars-filter-inner"></div>
         <button class="chars-filter-reset" id="charsFilterReset">Сбросить</button>
       </div>
@@ -206,11 +205,12 @@
     // ===== НАСТРОЙКА ФИЛЬТРА =====
     const FILTER_SECTIONS = [
       {
+        title: "Фильтр по тегам",
         groups: [
-          { title: "Люди",     tags: ["Изгнатели", "Мастера", "Ремесленники"] },
-          { title: "Духовные", tags: ["Нежить(демон)", "Нежить(Дух)", "Лис"] },
-          { title: "Драконы",  tags: ["Верховные Драконы", "Прародители", "Драконы"] },
-          { title: "Другие",   tags: ["Пятеро Сильнейших"] }
+          { title: "Люди",     tags: ["Изгнатели", "Старейшины", "Мастера", "Ремесленники"] },
+          { title: "Духовные", tags: ["Нежить(демон)", "Нежить(Дух)", "Лисы"] },
+          { title: "Драконы",  tags: ["Драконы Прародители", "Верховные Драконы", "Высшие Драконы", "Драконы"] },
+          { title: "Другие",   tags: ["Пятеро Сильнейших", "Главный герой", "Сосуды Дэнто", "Второстепенные", "Космос", "Команда 001", "Красные Драконы"] }
         ]
       },
       {
