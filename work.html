@@ -661,118 +661,248 @@
             newEditorEl.id = "inlineEditor";
             editorEl.parentNode.replaceChild(newEditorEl, editorEl);
 
-            //блоты
+            //== блоты ==
             const Inline = Quill.import("blots/inline");
-            class GlitchBlot extends Inline {
-                static create(value) {
-                    const node = super.create();
-                    node.setAttribute("data-text", value);
-                    node.className = "glitch";
-                    node.textContent = value;
-                    return node;
-                }
-                static formats(node) {
-                    return node.getAttribute("data-text");
-                }
-            }
-            GlitchBlot.blotName = "glitch-embed";
-            GlitchBlot.tagName = "span";
-            Quill.register(GlitchBlot);
-
-            class SpoilerBlot extends Inline {
-                static create() {
-                    const node = super.create();
-                    node.className = "spoiler hidden";
-                    node.addEventListener("click", () => {
-                        node.classList.toggle("hidden");
-                    });
-                    return node;
-                }
-                static formats(node) {
-                    return node.classList.contains("spoiler");
-                }
-            }
-            SpoilerBlot.blotName = "spoiler";
-            SpoilerBlot.tagName = "span";
-            Quill.register(SpoilerBlot);
-
             const BlockEmbed = Quill.import("blots/block/embed");
-            class YoutubeBlot extends BlockEmbed {
-                static create(videoId) {
-                    const node = super.create();
-                    node.setAttribute("contenteditable", "false");
-                    node.innerHTML = `<iframe
-            src="https://www.youtube.com/embed/${videoId}"
-            frameborder="0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
-            style="width:100%;aspect-ratio:16/9;border-radius:8px;margin:8px 0">
-        </iframe>`;
-                    return node;
+
+            //градиент
+            if (!Quill.imports["formats/gradient"]) {
+                class GradientBlot extends Inline {
+                    static create(value) {
+                        const node = super.create();
+                        node.setAttribute("data-from", value.from);
+                        node.setAttribute("data-to", value.to);
+                        node.setAttribute("data-angle", value.angle);
+                        node.style.backgroundImage = `linear-gradient(${value.angle}deg, ${value.from}, ${value.to})`;
+                        return node;
+                    }
+                    static formats(node) {
+                        return {
+                            from: node.getAttribute("data-from"),
+                            to: node.getAttribute("data-to"),
+                            angle: node.getAttribute("data-angle") || "90"
+                        };
+                    }
                 }
-                static value(node) {
-                    const iframe = node.querySelector("iframe");
-                    if (!iframe) return "";
-                    const src = iframe.getAttribute("src");
-                    return src.replace("https://www.youtube.com/embed/", "");
-                }
+                GradientBlot.blotName = "gradient";
+                GradientBlot.tagName = "span";
+                GradientBlot.className = "gradient-text";
+                Quill.register(GradientBlot);
             }
-            YoutubeBlot.blotName = "youtube-embed";
-            YoutubeBlot.tagName = "div";
-            YoutubeBlot.className = "youtube-embed";
-            Quill.register(YoutubeBlot);
+
+            //глитч
+            if (!Quill.imports["formats/glitch-embed"]) {
+                class GlitchBlot extends Inline {
+                    static create(value) {
+                        const node = super.create();
+                        node.setAttribute("data-text", value);
+                        node.className = "glitch";
+                        node.textContent = value;
+                        return node;
+                    }
+                    static formats(node) {
+                        return node.getAttribute("data-text");
+                    }
+                }
+                GlitchBlot.blotName = "glitch-embed";
+                GlitchBlot.tagName = "span";
+                Quill.register(GlitchBlot);
+            }
+
+            //спойлер
+            if (!Quill.imports["formats/spoiler"]) {
+                class SpoilerBlot extends Inline {
+                    static create() {
+                        const node = super.create();
+                        node.className = "spoiler hidden";
+                        node.addEventListener("click", () => {
+                            node.classList.toggle("hidden");
+                        });
+                        return node;
+                    }
+                    static formats(node) {
+                        return node.classList.contains("spoiler");
+                    }
+                }
+                SpoilerBlot.blotName = "spoiler";
+                SpoilerBlot.tagName = "span";
+                Quill.register(SpoilerBlot);
+            }
+
+            //ютуб
+            if (!Quill.imports["formats/youtube-embed"]) {
+                class YoutubeBlot extends BlockEmbed {
+                    static create(videoId) {
+                        const node = super.create();
+                        node.setAttribute("contenteditable", "false");
+                        node.innerHTML = `<iframe
+        src="https://www.youtube.com/embed/${videoId}"
+        frameborder="0"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen
+        style="width:100%;aspect-ratio:16/9;border-radius:8px;margin:8px 0">
+    </iframe>`;
+                        return node;
+                    }
+                    static value(node) {
+                        const iframe = node.querySelector("iframe");
+                        if (!iframe) return "";
+                        const src = iframe.getAttribute("src");
+                        return src.replace("https://www.youtube.com/embed/", "");
+                    }
+                }
+                YoutubeBlot.blotName = "youtube-embed";
+                YoutubeBlot.tagName = "div";
+                YoutubeBlot.className = "youtube-embed";
+                Quill.register(YoutubeBlot);
+            }
+
             //аудио
-            class AudioBlot extends BlockEmbed {
-                static create(url) {
-                    const node = super.create();
-                    node.setAttribute("contenteditable", "false");
-                    const audioId = "audio_" + Math.random().toString(36).slice(2, 9);
-                    node.innerHTML = `
-                        <div class="custom-audio-player" data-audio-id="${audioId}">
-                            <audio class="audio-source" src="${url}" preload="metadata"></audio>
-                            <button class="audio-play-btn" type="button">
-                                <span class="audio-icon-play">▶</span>
-                                <span class="audio-icon-pause" style="display:none">⏸</span>
-                            </button>
-                            <div class="audio-progress-wrap">
-                                <div class="audio-progress-bar">
-                                    <div class="audio-progress-fill"></div>
-                                </div>
-                                <div class="audio-time">
-                                    <span class="audio-current-time">0:00</span> / <span class="audio-duration">0:00</span>
-                                </div>
+            if (!Quill.imports["formats/audio-embed"]) {
+                class AudioBlot extends BlockEmbed {
+                    static create(url) {
+                        const node = super.create();
+                        node.setAttribute("contenteditable", "false");
+                        const audioId = "audio_" + Math.random().toString(36).slice(2, 9);
+                        node.innerHTML = `
+                    <div class="custom-audio-player" data-audio-id="${audioId}">
+                        <audio class="audio-source" src="${url}" preload="metadata"></audio>
+                        <button class="audio-play-btn" type="button">
+                            <span class="audio-icon-play">▶</span>
+                            <span class="audio-icon-pause" style="display:none">⏸</span>
+                        </button>
+                        <div class="audio-progress-wrap">
+                            <div class="audio-progress-bar">
+                                <div class="audio-progress-fill"></div>
                             </div>
-                            <input type="range" class="audio-volume" min="0" max="1" step="0.01" value="1">
+                            <div class="audio-time">
+                                <span class="audio-current-time">0:00</span> / <span class="audio-duration">0:00</span>
+                            </div>
                         </div>
-                    `;
-                    return node;
+                        <input type="range" class="audio-volume" min="0" max="1" step="0.01" value="1">
+                    </div>
+                `;
+                        return node;
+                    }
+                    static value(node) {
+                        const audio = node.querySelector("audio");
+                        return audio ? audio.getAttribute("src") : "";
+                    }
                 }
-                static value(node) {
-                    const audio = node.querySelector("audio");
-                    return audio ? audio.getAttribute("src") : "";
-                }
+                AudioBlot.blotName = "audio-embed";
+                AudioBlot.tagName = "div";
+                AudioBlot.className = "audio-embed";
+                Quill.register(AudioBlot);
             }
-            AudioBlot.blotName = "audio-embed";
-            AudioBlot.tagName = "div";
-            AudioBlot.className = "audio-embed";
-            Quill.register(AudioBlot);
+
             //полоска
-            class DividerBlot extends BlockEmbed {
-                static create(style) {
-                    const node = super.create();
-                    node.setAttribute("contenteditable", "false");
-                    node.dataset.style = style || "thin";
-                    node.className = `divider-${style || "thin"}`;
-                    return node;
+            if (!Quill.imports["formats/divider"]) {
+                class DividerBlot extends BlockEmbed {
+                    static create(style) {
+                        const node = super.create();
+                        node.setAttribute("contenteditable", "false");
+                        node.dataset.style = style || "thin";
+                        node.className = `divider-${style || "thin"}`;
+                        return node;
+                    }
+                    static value(node) {
+                        return node.dataset.style || "thin";
+                    }
                 }
-                static value(node) {
-                    return node.dataset.style || "thin";
-                }
+                DividerBlot.blotName = "divider";
+                DividerBlot.tagName = "hr";
+                Quill.register(DividerBlot);
             }
-            DividerBlot.blotName = "divider";
-            DividerBlot.tagName = "hr";
-            Quill.register(DividerBlot);
+
+            //== обработчики кастомного цвета и градиента ==
+            function customColorHandler() {
+                const quill = this.quill;
+                const range = quill.getSelection();
+                if (!range || range.length === 0) return;
+
+                const btn = this.container.querySelector(".ql-customcolor");
+                const rect = btn.getBoundingClientRect();
+
+                const input = document.createElement("input");
+                input.type = "color";
+                input.value = "#ffffff";
+                input.style.cssText = `position:fixed;left:${rect.left}px;top:${rect.bottom}px;width:1px;height:1px;opacity:0;`;
+                document.body.appendChild(input);
+
+                input.addEventListener("change", () => {
+                    quill.formatText(range.index, range.length, "color", input.value);
+                    input.remove();
+                });
+                input.addEventListener("blur", () => setTimeout(() => input.remove(), 500));
+                input.click();
+            }
+
+            function gradientHandler() {
+                const quill = this.quill;
+                const range = quill.getSelection();
+                if (!range || range.length === 0) return;
+
+                document.getElementById("gradientPopup")?.remove();
+
+                const popup = document.createElement("div");
+                popup.id = "gradientPopup";
+                popup.className = "gradient-popup";
+                popup.innerHTML = `
+            <div class="gradient-popup-title">Градиент</div>
+            <div class="gradient-popup-row">
+                <label>От <input type="color" id="gradFrom" value="#ff4f4f"></label>
+                <label>До <input type="color" id="gradTo" value="#4f6ef7"></label>
+            </div>
+            <label class="gradient-popup-angle">Угол: <span id="gradAngleVal">90</span>°
+                <input type="range" id="gradAngle" min="0" max="360" value="90">
+            </label>
+            <div class="gradient-popup-preview" id="gradPreview">Пример текста</div>
+            <div class="gradient-popup-actions">
+                <button type="button" id="gradRemove">Убрать</button>
+                <button type="button" id="gradApply">Применить</button>
+            </div>
+        `;
+                document.body.appendChild(popup);
+
+                const btn = this.container.querySelector(".ql-gradient");
+                const rect = btn.getBoundingClientRect();
+                popup.style.left = Math.min(rect.left, window.innerWidth - 260) + "px";
+                popup.style.top = (rect.bottom + 6) + "px";
+
+                const from = popup.querySelector("#gradFrom");
+                const to = popup.querySelector("#gradTo");
+                const angle = popup.querySelector("#gradAngle");
+                const preview = popup.querySelector("#gradPreview");
+
+                function updatePreview() {
+                    popup.querySelector("#gradAngleVal").textContent = angle.value;
+                    preview.style.backgroundImage = `linear-gradient(${angle.value}deg, ${from.value}, ${to.value})`;
+                }
+                [from, to, angle].forEach(el => el.addEventListener("input", updatePreview));
+                updatePreview();
+
+                popup.querySelector("#gradApply").addEventListener("click", () => {
+                    quill.formatText(range.index, range.length, "gradient", {
+                        from: from.value, to: to.value, angle: angle.value
+                    });
+                    popup.remove();
+                });
+                popup.querySelector("#gradRemove").addEventListener("click", () => {
+                    quill.formatText(range.index, range.length, "gradient", false);
+                    popup.remove();
+                });
+
+                setTimeout(() => {
+                    document.addEventListener("mousedown", function close(e) {
+                        if (!popup.contains(e.target)) {
+                            popup.remove();
+                            document.removeEventListener("mousedown", close);
+                        }
+                    });
+                }, 0);
+            }
             //------------------------------------------------
+
             currentQuill = new Quill("#inlineEditor", {
                 theme: "snow",
                 modules: {
@@ -780,7 +910,7 @@
                         container: [
                             [{ header: [1, 2, 3, false] }],
                             ["bold", "italic", "underline", "strike"],
-                            [{ color: [] }, { background: [] }],
+                            [{ color: [] }, { background: [] }, "customcolor", "gradient"],
                             [{ align: [] }],
                             ["blockquote"],
                             ["image", "link"],
@@ -792,6 +922,8 @@
                             ["clean"]
                         ],
                         handlers: {
+                            customcolor: customColorHandler,
+                            gradient: gradientHandler,
                             glitch: function() {
                                 const range = this.quill.getSelection();
                                 if (!range || range.length === 0) return;
@@ -855,10 +987,10 @@
                                 menu.id = "dividerMenu";
                                 menu.className = "divider-menu";
                                 menu.innerHTML = `
-                                    <button data-style="thin">── Тонкая</button>
-                                    <button data-style="thick">━━ Жирная</button>
-                                    <button data-style="double">═══ Двойная</button>
-                                `;
+                            <button data-style="thin">── Тонкая</button>
+                            <button data-style="thick">━━ Жирная</button>
+                            <button data-style="double">═══ Двойная</button>
+                        `;
                                 document.body.appendChild(menu);
 
                                 //под кнопкой

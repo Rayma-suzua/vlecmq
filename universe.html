@@ -202,97 +202,178 @@
   const workNamesSet = new Set(WORK_NAMES.map(w => w.toLowerCase()));
 
 
-  if (charsSnap.empty) {
-    charsGrid.innerHTML = `<p class="loading-text">Персонажи скоро появятся...</p>`;
-  } else {
-    const chars = [];
-    charsSnap.forEach(d => chars.push({ id: d.id, ...d.data() }));
-    chars.sort((a, b) => a.name.localeCompare(b.name));
 
-    const allTags = new Set();
-    chars.forEach(c => (c.tags || []).forEach(t => {
-      if (!abodeTagKeys.has(String(t).trim().toLowerCase())) allTags.add(t);
-    }));
+    // ===== НАСТРОЙКА ФИЛЬТРА =====
+    const FILTER_SECTIONS = [
+      {
+        groups: [
+          { title: "Люди",     tags: ["Изгнатели", "Мастера", "Ремесленники"] },
+          { title: "Духовные", tags: ["Нежить(демон)", "Нежить(Дух)", "Лис"] },
+          { title: "Драконы",  tags: ["Верховные Драконы", "Прародители", "Драконы"] },
+          { title: "Другие",   tags: ["Пятеро Сильнейших"] }
+        ]
+      },
+      {
+        title: "Фильтр по произведениям",
+        groups: [
+          { title: "Произведения", fromWorks: true }
+        ]
+      }
+    ];
+    //----------------------
 
-    const regularTags = [...allTags].filter(t => !workNamesSet.has(t.toLowerCase())).sort((a, b) => a.localeCompare(b, "ru"));
-    const workTags = [...allTags].filter(t => workNamesSet.has(t.toLowerCase())).sort((a, b) => a.localeCompare(b, "ru"));
+    if (charsSnap.empty) {
+      charsGrid.innerHTML = `<p class="loading-text">Персонажи скоро появятся...</p>`;
+      document.getElementById("charsFilterPanel").style.display = "none";
+    } else {
+      const chars = [];
+      charsSnap.forEach(d => chars.push({ id: d.id, ...d.data() }));
+      chars.sort((a, b) => a.name.localeCompare(b.name));
 
-    const filterInner = document.getElementById("charsFilterInner");
-    let activeTags = new Set();
+      const norm = s => String(s).trim().toLowerCase();
 
-    function createTagCheckbox(tag) {
-      const label = document.createElement("label");
-      label.className = "chars-filter-tag";
-      label.innerHTML = `
-            <input type="checkbox" value="${tag}">
-            ${tag}
-        `;
-      label.querySelector("input").addEventListener("change", (e) => {
-        if (e.target.checked) {
-          activeTags.add(tag);
-          label.classList.add("checked");
-        } else {
-          activeTags.delete(tag);
-          label.classList.remove("checked");
+      // тэг
+      const displayByNorm = new Map();
+      chars.forEach(c => (c.tags || []).forEach(t => {
+        const k = norm(t);
+        if (!displayByNorm.has(k)) displayByNorm.set(k, String(t).trim());
+      }));
+
+      function resolveTags(group) {
+        if (group.fromWorks) {
+          return [...displayByNorm]
+                  .filter(([k]) => workNamesSet.has(k))
+                  .map(([, v]) => v)
+                  .sort((a, b) => a.localeCompare(b, "ru"));
         }
+        return group.tags
+                .filter(t => displayByNorm.has(norm(t)))
+                .map(t => displayByNorm.get(norm(t)));
+      }
+
+      // тэги по группам
+      const activeByGroup = new Map();
+
+      function matches(char) {
+        const own = new Set((char.tags || []).map(norm));
+        for (const selected of activeByGroup.values()) {
+          if (selected.size === 0) continue;
+          if (![...selected].some(t => own.has(t))) return false;
+        }
+        return true;
+      }
+
+      function renderChars() {
+        const filtered = chars.filter(matches);
+        charsGrid.innerHTML = filtered.length === 0
+                ? `<p class="loading-text">Никого не найдено</p>`
+                : filtered.map(c => `
+          <a href="character.html?id=${c.id}" class="char-card">
+            <div class="char-portrait-wrap">
+              ${c.portrait ? `<img src="${c.portrait}" class="char-portrait">` : `<div class="char-portrait-empty"></div>`}
+            </div>
+            <div class="char-info">
+              ${c.code ? `<div class="char-card-code">${c.code}</div>` : ""}
+              <div class="char-card-name">${c.name}</div>
+              <div class="char-card-role">${c.role || ""}</div>
+              <div class="char-card-desc">${c.description || ""}</div>
+            </div>
+          </a>
+        `).join("");
+      }
+
+      // --- панель фильтра ---
+      const filterInner = document.getElementById("charsFilterInner");
+      filterInner.innerHTML = "";
+      let groupCounter = 0;
+      let hasAnything = false;
+
+      FILTER_SECTIONS.forEach(section => {
+        const visibleGroups = section.groups
+                .map(g => ({ title: g.title, tags: resolveTags(g) }))
+                .filter(g => g.tags.length > 0);
+
+        if (visibleGroups.length === 0) return;
+        hasAnything = true;
+
+        const sectionEl = document.createElement("div");
+        sectionEl.className = "filter-section";
+
+        const sectionTitle = document.createElement("div");
+        sectionTitle.className = "filter-section-title";
+        sectionTitle.textContent = section.title;
+        sectionEl.appendChild(sectionTitle);
+
+        const grid = document.createElement("div");
+        grid.className = "filter-groups-grid";
+
+        visibleGroups.forEach(group => {
+          const groupId = "g" + (groupCounter++);
+          activeByGroup.set(groupId, new Set());
+
+          const box = document.createElement("div");
+          box.className = "filter-group";
+
+          const groupTitle = document.createElement("div");
+          groupTitle.className = "filter-group-title";
+          groupTitle.textContent = group.title;
+          box.appendChild(groupTitle);
+
+          group.tags.forEach(tag => {
+            const label = document.createElement("label");
+            label.className = "chars-filter-tag";
+
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+
+            const text = document.createElement("span");
+            text.textContent = tag;
+
+            label.appendChild(checkbox);
+            label.appendChild(text);
+
+            checkbox.addEventListener("change", () => {
+              const set = activeByGroup.get(groupId);
+              if (checkbox.checked) {
+                set.add(norm(tag));
+                label.classList.add("checked");
+              } else {
+                set.delete(norm(tag));
+                label.classList.remove("checked");
+              }
+              renderChars();
+            });
+
+            box.appendChild(label);
+          });
+
+          grid.appendChild(box);
+        });
+
+        sectionEl.appendChild(grid);
+        filterInner.appendChild(sectionEl);
+      });
+
+      if (!hasAnything) {
+        document.getElementById("charsFilterPanel").style.display = "none";
+      }
+
+      renderChars();
+
+      // показать/скрыть панель
+      document.getElementById("charsFilterToggle").addEventListener("click", () => {
+        const content = document.getElementById("charsFilterContent");
+        content.style.display = content.style.display === "none" ? "block" : "none";
+      });
+
+      // сброс
+      document.getElementById("charsFilterReset").addEventListener("click", () => {
+        activeByGroup.forEach(set => set.clear());
+        filterInner.querySelectorAll("input[type='checkbox']").forEach(cb => cb.checked = false);
+        filterInner.querySelectorAll(".chars-filter-tag").forEach(l => l.classList.remove("checked"));
         renderChars();
       });
-      return label;
     }
-
-    if (allTags.size > 0) {
-      regularTags.forEach(tag => filterInner.appendChild(createTagCheckbox(tag)));
-
-      if (workTags.length > 0) {
-        const worksTitle = document.createElement("div");
-        worksTitle.className = "chars-filter-subtitle";
-        worksTitle.textContent = "Фильтрация по произведениям";
-        filterInner.appendChild(worksTitle);
-
-        workTags.forEach(tag => filterInner.appendChild(createTagCheckbox(tag)));
-      }
-    } else {
-      document.getElementById("charsFilterPanel").style.display = "none";
-    }
-
-    function renderChars() {
-      const filtered = activeTags.size > 0
-              ? chars.filter(c => [...activeTags].every(t => (c.tags || []).includes(t)))
-              : chars;
-
-      charsGrid.innerHTML = filtered.length === 0
-              ? `<p class="loading-text">Никого не найдено</p>`
-              : filtered.map(c => `
-                <a href="character.html?id=${c.id}" class="char-card">
-                    <div class="char-portrait-wrap">
-                        ${c.portrait ? `<img src="${c.portrait}" class="char-portrait">` : `<div class="char-portrait-empty"></div>`}
-                    </div>
-                    <div class="char-info">
-                        ${c.code ? `<div class="char-card-code">${c.code}</div>` : ""}
-                        <div class="char-card-name">${c.name}</div>
-                        <div class="char-card-role">${c.role || ""}</div>
-                        <div class="char-card-desc">${c.description || ""}</div>
-                    </div>
-                </a>
-            `).join("");
-    }
-
-    renderChars();
-
-    //показать/скрыть панель
-    document.getElementById("charsFilterToggle").addEventListener("click", () => {
-      const content = document.getElementById("charsFilterContent");
-      content.style.display = content.style.display === "none" ? "block" : "none";
-    });
-
-    //сброс фильтров
-    document.getElementById("charsFilterReset").addEventListener("click", () => {
-      activeTags.clear();
-      filterInner.querySelectorAll("input[type='checkbox']").forEach(cb => cb.checked = false);
-      filterInner.querySelectorAll(".chars-filter-tag").forEach(l => l.classList.remove("checked"));
-      renderChars();
-    });
-  }
 
   //ПОИСК
   document.getElementById("universeSearch").addEventListener("input", async (e) => {
