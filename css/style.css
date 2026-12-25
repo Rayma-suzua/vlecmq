@@ -263,6 +263,23 @@ h1, h2, h3, h4,
 .goog-te-gadget-simple:hover * {
     color: #ffffff !important;
 }
+
+.goog-te-balloon-frame,
+#goog-gt-tt,
+.goog-tooltip,
+.goog-tooltip:hover,
+.VIpgJd-yAWNEb-VIpgJd-イZ870b,
+iframe[id^="goog-gt-"] {
+    display: none !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+.goog-text-highlight {
+    background: none !important;
+    box-shadow: none !important;
+}
+
 /*лого*/
 .logo {
     font-size: 22px;
@@ -3123,10 +3140,10 @@ html {
     object-fit: contain;
     border-radius: 8px;
     transform-origin: center center;
-    will-change: transform;
     cursor: zoom-in;
     -webkit-user-drag: none;
     user-select: none;
+    image-rendering: auto;
 }
 
 .lightbox-stage.zoomed .lightbox-img { cursor: inherit; }
@@ -3759,7 +3776,7 @@ html {
     .law-card { padding: 20px 18px; }
     .law-title { font-size: 18px; }
 
-    /* фильтр персонажей: панель над сеткой, на всю ширину */
+    /* фильтр персонажей*/
     .chars-layout { flex-direction: column; }
     .chars-filter-panel {
         order: -1;
@@ -3795,7 +3812,7 @@ html {
     .page-header-row { flex-wrap: wrap; gap: 10px; }
     .page-body { font-size: 15px; line-height: 1.75; }
 
-    /* картинки в тексте: без обтекания, по центру */
+    /* картинки в тексте */
     .page-body img {
         float: none !important;
         display: block;
@@ -3804,7 +3821,7 @@ html {
         height: auto;
     }
 
-    /* карточка персонажа и портрет: над текстом, а не сбоку */
+    /* карточка персонажа и портрет*/
     .char-card-block,
     .portrait-wrap {
         float: none;
@@ -3879,7 +3896,7 @@ html {
     background: var(--bg-input);
 }
 
-/* в редакторе текст спойлера виден, но подсвечен */
+/* в редакторе текст спойлера*/
 .ql-editor .spoiler,
 .ql-editor .spoiler.hidden {
     font-size: inherit !important;
