@@ -1228,14 +1228,6 @@
         });
     }
 
-    //клик на спойлер
-    document.getElementById("commentsList")?.addEventListener("click", (e) => {
-        const spoiler = e.target.closest(".spoiler");
-        if (spoiler) {
-            spoiler.classList.toggle("hidden");
-        }
-    });
-
     //КОММЕНТАРИИ
     function loadComments(currentUser) {
         const list = document.getElementById("commentsList");
@@ -1326,6 +1318,7 @@
                 document.getElementById(`comment-${btn.dataset.id}`)?.remove();
             });
         });
+
         //редактирование
         container.querySelectorAll(".comment-edit-btn").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -1338,14 +1331,14 @@
                 const form = document.createElement("div");
                 form.className = "comment-edit-form comment-form-box";
                 form.innerHTML = `
-            <div class="comment-quill-editor" id="editEditor-${id}"></div>
-            <div class="comment-form-actions">
-                <button class="comment-spoiler-btn edit-spoiler-btn" title="Спойлер">👁</button>
-                <div style="flex:1"></div>
-                <button class="comment-cancel-btn cancel-edit-btn">Отмена</button>
-                <button class="auth-btn save-edit-btn" style="padding:6px 18px;font-size:13px">Сохранить</button>
-            </div>
-        `;
+                <div class="comment-quill-editor" id="editEditor-${id}"></div>
+                <div class="comment-form-actions">
+                    <button class="comment-spoiler-btn edit-spoiler-btn" title="Спойлер">👁</button>
+                    <div style="flex:1"></div>
+                    <button class="comment-cancel-btn cancel-edit-btn">Отмена</button>
+                    <button class="auth-btn save-edit-btn" style="padding:6px 18px;font-size:13px">Сохранить</button>
+                </div>
+            `;
                 textEl.after(form);
                 textEl.style.display = "none";
 
@@ -1361,11 +1354,8 @@
                 });
                 editQuill.root.innerHTML = oldHtml;
 
-                form.querySelector(".edit-spoiler-btn")?.addEventListener("click", () => {
-                    const range = editQuill.getSelection();
-                    if (!range || range.length === 0) return;
-                    editQuill.format("spoiler", true);
-                });
+                //спойлер: работает и без выделения текста
+                setupCommentSpoiler(editQuill, form.querySelector(".edit-spoiler-btn"));
 
                 form.querySelector(".cancel-edit-btn").addEventListener("click", () => {
                     form.remove();
@@ -1373,8 +1363,8 @@
                 });
 
                 form.querySelector(".save-edit-btn").addEventListener("click", async () => {
-                    const newHtml = editQuill.root.innerHTML.trim();
-                    if (!newHtml || newHtml === "<p><br></p>") return;
+                    if (!editQuill.getText().trim()) return;
+                    const newHtml = getCommentHtml(editQuill);
                     await updateDoc(doc(db, "comments", id), { text: newHtml });
                     textEl.innerHTML = renderCommentText(newHtml);
                     textEl.style.display = "block";
@@ -1383,6 +1373,7 @@
                 });
             });
         });
+
         //ответ
         container.querySelectorAll(".comment-reply-btn").forEach(btn => {
             btn.addEventListener("click", () => {
@@ -1408,7 +1399,7 @@
         const loginMsg = document.getElementById("commentLoginMsg");
 
         if (user) {
-            isAdmin = !!user && user.uid === ADMIN_UID;
+            isAdmin = user.uid === ADMIN_UID;
             loadNotifications(user.uid);
             //проверка бана
             onSnapshot(doc(db, "users", user.uid), async (snap) => {
@@ -1430,26 +1421,6 @@
             });
             form.style.display = "block";
 
-            //спойлер
-            if (!window.spoilerRegistered) {
-                const Inline = Quill.import("blots/inline");
-                class SpoilerBlot extends Inline {
-                    static create() {
-                        const node = super.create();
-                        node.className = "spoiler hidden";
-                        node.addEventListener("click", () => node.classList.toggle("hidden"));
-                        return node;
-                    }
-                    static formats(node) {
-                        return node.classList.contains("spoiler");
-                    }
-                }
-                SpoilerBlot.blotName = "spoiler";
-                SpoilerBlot.tagName = "span";
-                Quill.register(SpoilerBlot);
-                window.spoilerRegistered = true;
-            }
-
             //туллбар комма
             if (!window.commentQuill) {
                 window.commentQuill = new Quill("#commentEditor", {
@@ -1466,18 +1437,10 @@
                 setupCommentSpoiler(window.commentQuill, document.getElementById("commentSpoilerBtn"));
             }
 
-
-
             //кнопка отмены
             document.getElementById("cancelCommentBtn")?.addEventListener("click", () => {
                 window.commentQuill.root.innerHTML = "";
             });
-            document.getElementById("cancelReplyBanner")?.addEventListener("click", () => {
-                replyingTo = null;
-                document.getElementById("replyBanner").style.display = "none";
-            });
-
-
             loginMsg.style.display = "none";
         } else {
             authButtons.innerHTML = `<a href="login.html" class="nav-btn">Войти</a>`;
