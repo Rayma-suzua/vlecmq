@@ -2626,6 +2626,63 @@ html {
     top: 64px;
     z-index: 10;
 }
+/*---*/
+.page-body hr.divider-fade,
+.ql-editor hr.divider-fade {
+    border: none;
+    height: 1px;
+    margin: 24px 0;
+    background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--border) 20%,
+            var(--border) 50%,
+            var(--border) 80%,
+            transparent 100%
+    );
+}
+
+.page-body hr.divider-diamond,
+.ql-editor hr.divider-diamond {
+    position: relative;
+    border: none;
+    height: 1px;
+    margin: 24px 0;
+    overflow: visible;
+    background: linear-gradient(
+            90deg,
+            transparent 0%,
+            var(--border) 46%,
+            transparent 46%,
+            transparent 54%,
+            var(--border) 54%,
+            transparent 100%
+    );
+}
+
+.page-body hr.divider-diamond::after,
+.ql-editor hr.divider-diamond::after {
+    content: "◆";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -52%);
+    font-size: 10px;
+    line-height: 1;
+    color: var(--border);
+    padding: 0 8px;
+}
+
+.page-body hr.divider-dots,
+.ql-editor hr.divider-dots {
+    border: none;
+    height: 6px;
+    margin: 24px 0;
+    background: radial-gradient(circle, var(--border) 1.5px, transparent 1.6px);
+    background-size: 12px 6px;
+    background-repeat: repeat-x;
+}
+/*---------------------*/
 /*___ВЫПАДАЮЩЕЕ МЕНЮ___*/
 .ql-accordion::after {
     content: "▶";
@@ -3035,44 +3092,84 @@ html {
 .lightbox {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.9);
     z-index: 9999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: zoom-out;
-    animation: fadeIn 0.2s ease;
+    background: rgba(0, 0, 0, 0.92);
+    animation: lightboxFade 0.2s ease;
 }
 
-@keyframes fadeIn {
+@keyframes lightboxFade {
     from { opacity: 0; }
     to { opacity: 1; }
 }
 
-.lightbox img {
-    max-width: 90vw;
-    max-height: 90vh;
-    object-fit: contain;
-    border-radius: 8px;
-    cursor: default;
+.lightbox-stage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    cursor: zoom-out;
 }
 
-.lightbox-close {
+.lightbox-stage.zoomed { cursor: grab; }
+.lightbox-stage.zoomed:active { cursor: grabbing; }
+
+.lightbox .lightbox-img {
+    max-width: 92vw;
+    max-height: 88vh;
+    object-fit: contain;
+    border-radius: 8px;
+    transform-origin: center center;
+    will-change: transform;
+    cursor: zoom-in;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+.lightbox-stage.zoomed .lightbox-img { cursor: inherit; }
+
+.lightbox-toolbar {
     position: absolute;
-    top: 20px;
-    right: 24px;
+    top: 16px;
+    right: 16px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(20, 20, 40, 0.85);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    backdrop-filter: blur(6px);
+}
+
+.lightbox-toolbar button {
     background: none;
     border: none;
     color: #fff;
-    font-size: 32px;
+    font-size: 18px;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
     cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s;
+    transition: background 0.2s;
 }
 
-.lightbox-close:hover {
-    opacity: 1;
+.lightbox-toolbar button:hover { background: rgba(255, 255, 255, 0.15); }
+
+.lightbox-zoom-label {
+    min-width: 46px;
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
 }
+
+.page-body img,
+.page-cover-img,
+.secret-landing-cover { cursor: zoom-in; }
 /*--------------------------------------------*/
 /* НАСТРОЙКИ СТРАНИЦЫ */
 .page-options {
@@ -3600,3 +3697,200 @@ html {
     overflow-wrap: anywhere;
 }
 /*------------------*/
+/* ===== МОБИЛЬНАЯ ВЕРСИЯ ===== */
+@media (max-width: 768px) {
+    html { overflow-x: hidden; }
+    img, iframe, video { max-width: 100%; }
+
+    /* iOS зумит страницу при фокусе на поле меньше 16px */
+    input, textarea, select { font-size: 16px !important; }
+
+    /* --- шапка --- */
+    .header-inner {
+        height: auto;
+        min-height: 56px;
+        padding: 8px 12px;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .logo { font-size: 18px; letter-spacing: 1px; }
+    .nav { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+    #authButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .nav-btn { padding: 6px 12px; font-size: 13px; }
+    .nav-username { display: none; }
+    #google_translate_element { max-width: 150px; overflow: hidden; }
+
+    /* --- главная --- */
+    .about-section { padding: 36px 18px; }
+    .about-inner { flex-direction: column; text-align: center; gap: 20px; }
+    .about-photo { width: 120px; height: 120px; }
+    .about-title { font-size: 26px; }
+    .about-desc { font-size: 15px; }
+
+    .universe-section {
+        height: 80vh;
+        min-height: 420px;
+        background-attachment: scroll;
+        background-position: center !important; /* отключает JS-параллакс */
+    }
+    .universe-content { padding: 28px 20px; }
+    .universe-title { font-size: 32px; }
+    .universe-desc { font-size: 15px; margin-bottom: 20px; }
+    .universe-btn { padding: 12px 24px; font-size: 15px; }
+
+    /* --- страница вселенной --- */
+    .universe-tabs {
+        justify-content: flex-start;
+        overflow-x: auto;
+        padding: 16px 12px 0;
+        margin-bottom: 24px;
+        scrollbar-width: none;
+    }
+    .universe-tab { white-space: nowrap; padding: 10px 14px; font-size: 14px; }
+    .tab-content { padding: 0 12px 32px; }
+    .universe-search-wrap { padding: 0 12px; }
+    .search-results { left: 12px; right: 12px; }
+    .works-section { padding: 24px 12px; }
+    .works-grid,
+    .chars-grid {
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 12px;
+    }
+    .law-card { padding: 20px 18px; }
+    .law-title { font-size: 18px; }
+
+    /* фильтр персонажей: панель над сеткой, на всю ширину */
+    .chars-layout { flex-direction: column; }
+    .chars-filter-panel {
+        order: -1;
+        position: static;
+        width: 100%;
+        margin: 0 0 14px;
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .chars-filter-toggle { width: 100%; }
+    .chars-filter-content { order: 0; width: 100%; margin: 8px 0 0; max-height: none; }
+    .chars-filter-inner { max-height: 55vh; }
+
+    /* --- страницы произведений / персонажей / секретные --- */
+    .work-hero { height: 240px; }
+    .work-hero-content { padding: 20px 16px; }
+    .work-hero-title { font-size: 28px; }
+    .work-hero-desc { font-size: 14px; }
+
+    .work-layout { flex-direction: column; min-height: 0; }
+    .work-sidebar {
+        width: 100%;
+        min-width: 0;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+        padding: 12px;
+        max-height: 40vh;
+        overflow-y: auto;
+    }
+    .work-content { padding: 20px 14px; }
+
+    .page-title { font-size: 24px; }
+    .page-header-row { flex-wrap: wrap; gap: 10px; }
+    .page-body { font-size: 15px; line-height: 1.75; }
+
+    /* картинки в тексте: без обтекания, по центру */
+    .page-body img {
+        float: none !important;
+        display: block;
+        margin: 12px auto !important;
+        max-width: 100%;
+        height: auto;
+    }
+
+    /* карточка персонажа и портрет: над текстом, а не сбоку */
+    .char-card-block,
+    .portrait-wrap {
+        float: none;
+        width: 100%;
+        max-width: 320px;
+        margin: 0 auto 20px;
+    }
+    .page-body-wrap.has-portrait { display: block; }
+
+    .page-gallery-grid {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        gap: 8px;
+    }
+    .custom-audio-player { flex-wrap: wrap; }
+
+    /* --- комментарии --- */
+    .comments-section { padding: 28px 14px; }
+    .comment-header { flex-wrap: wrap; }
+    .replies-container { padding-left: 10px; }
+    .comment-form-actions { flex-wrap: wrap; }
+    .comment-quill-editor .ql-container { font-size: 16px !important; }
+
+    /* --- уведомления --- */
+    .notif-dropdown {
+        position: fixed;
+        top: 64px;
+        left: 8px;
+        right: 8px;
+        min-width: 0;
+        max-width: none;
+    }
+
+    /* --- админка --- */
+    .admin-layout { flex-direction: column; }
+    .admin-sidebar {
+        width: 100%;
+        min-width: 0;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 12px;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+    }
+    .sidebar-title { width: 100%; margin-bottom: 0; }
+    .sidebar-btn { padding: 8px 10px; font-size: 13px; background: var(--bg-input); }
+    .admin-main { padding: 20px 14px; max-width: 100%; }
+    .admin-work-item { flex-wrap: wrap; }
+
+    /* --- профиль, глоссарий, вход, футер --- */
+    .profile-layout { flex-direction: column; margin: 24px auto; gap: 24px; }
+    .profile-sidebar { width: 100%; min-width: 0; }
+    .glossary-layout { padding: 28px 14px; }
+    .glossary-title { font-size: 28px; }
+    .auth-box { padding: 24px 18px; }
+    .footer { padding: 20px 14px; font-size: 12px; }
+
+    /* лайтбокс */
+    .lightbox-toolbar { top: 10px; right: 10px; }
+}
+
+/* совсем узкие экраны */
+@media (max-width: 400px) {
+    .filter-groups-grid { grid-template-columns: 1fr; }
+}
+
+/*-----------я уже нихуя не понимаю--*/
+/* кнопка спойлера включена */
+.comment-spoiler-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--bg-input);
+}
+
+/* в редакторе текст спойлера виден, но подсвечен */
+.ql-editor .spoiler,
+.ql-editor .spoiler.hidden {
+    font-size: inherit !important;
+    color: var(--text) !important;
+    background: rgba(79, 110, 247, 0.18) !important;
+    border-bottom: 1px dashed var(--accent);
+    border-radius: 3px;
+    padding: 0 3px;
+    display: inline;
+}
+
+.ql-editor .spoiler.hidden::after {
+    content: none !important;
+}
