@@ -1366,7 +1366,7 @@
         modal.innerHTML = `
         <div class="secret-box">
             <h2>Введи код доступа</h2>
-            <p>Если знаешь — вводи</p>
+            <p>Иᴄτuнα oпαснα</p>
             <input type="text" class="secret-input" id="secretInput" placeholder="••••••••" autocomplete="off">
             <button class="auth-btn" id="secretSubmit">Войти</button>
             <p class="secret-error" id="secretErr"></p>
@@ -1453,12 +1453,12 @@
         const isOwn = currentUser?.uid === c.userId;
         return `
         <div class="${isReply ? 'comment-reply' : 'comment-item'}" id="comment-${c.id}">
-            <a href="user.html?id=${c.userId}" class="comment-avatar" style="${c.avatar ? `background-image:url('${c.avatar}');background-size:cover;background-position:center` : ''}">
+            <a href="profile.html?id=${c.userId}" class="comment-avatar" style="${c.avatar ? `background-image:url('${c.avatar}');background-size:cover;background-position:center` : ''}">
                 ${c.avatar ? '' : (c.userName || "?")[0].toUpperCase()}
             </a>
             <div class="comment-body">
                 <div class="comment-header">
-                    <a href="user.html?id=${c.userId}" class="comment-name">${c.userName || "Аноним"}</a>
+                    <a href="profile.html?id=${c.userId}" class="comment-name">${c.userName || "Аноним"}</a>
                     <span class="comment-date">${date}</span>
                     ${isOwn ? `
                         <button class="comment-edit-btn" data-id="${c.id}" data-text="${c.text.replace(/"/g, '&quot;')}">✏️</button>

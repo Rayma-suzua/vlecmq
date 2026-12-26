@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Профиль</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400..700;1,400..700&family=Mulish:ital,wght@0,200..1000;1,200..1000&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script type="text/javascript">
     function googleTranslateElementInit() {
@@ -32,42 +29,86 @@
   </div>
 </header>
 
-<div class="profile-layout">
-  <a href="index.html" class="back-link">← Назад</a>
-  <!-- ЛЕВАЯ ЧАСТЬ АВАТАРКА И НИК -->
+<div class="profile-layout" id="profileRoot">
+
+  <!-- ЛЕВАЯ ЧАСТЬ -->
   <aside class="profile-sidebar">
     <div class="profile-avatar-wrap">
-      <img id="profileAvatar" class="profile-avatar" src="" alt="Аватар">
-      <button class="profile-avatar-edit" id="avatarEditBtn">Изменить фото</button>
+      <div class="profile-avatar profile-avatar-letter" id="profileAvatar"></div>
+      <button class="profile-avatar-edit" id="avatarEditBtn" style="display:none">Изменить фото</button>
       <input type="file" id="avatarInput" accept="image/*" style="display:none">
     </div>
+
     <div class="profile-name-wrap">
-      <div id="profileNameDisplay" class="profile-name"></div>
-      <button class="profile-edit-btn" id="editNameBtn">✏️ Изменить ник</button>
-      <div id="profileNameForm" style="display:none">
-        <input type="text" id="profileNameInput" class="auth-input" placeholder="Новый ник">
-        <button class="auth-btn" id="saveNameBtn">Сохранить</button>
-        <button class="nav-btn logout-btn" id="cancelNameBtn">Отмена</button>
+      <div class="profile-name" id="profileNameDisplay">Загрузка...</div>
+      <span class="profile-badge-blocked" id="blockedBadge" style="display:none">Заблокирован</span>
+
+      <!-- только у владельца -->
+      <div id="ownBlock" style="display:none">
+        <button class="profile-edit-btn" id="editNameBtn">✏️ Изменить ник</button>
+        <div id="profileNameForm" style="display:none">
+          <input type="text" id="profileNameInput" class="auth-input" placeholder="Новый ник">
+          <div style="display:flex;gap:8px">
+            <button class="auth-btn" id="saveNameBtn">Сохранить</button>
+            <button class="nav-btn logout-btn" id="cancelNameBtn">Отмена</button>
+          </div>
+        </div>
+        <p class="profile-email" id="profileEmail"></p>
       </div>
     </div>
-    <p class="profile-email" id="profileEmail"></p>
-    <button class="nav-btn logout-btn" id="logoutBtn" style="margin-top:16px;width:100%">Выйти</button>
+
+    <!-- жалоба: только на чужом профиле -->
+    <div id="reportBlock" class="profile-actions" style="display:none">
+      <button class="profile-edit-btn" id="reportToggleBtn">⚠️ Пожаловаться</button>
+      <div id="reportForm" style="display:none;margin-top:12px">
+        <select id="reportReason" class="auth-input admin-select" style="margin-bottom:8px">
+          <option value="">— Причина —</option>
+          <option value="spam">Спам</option>
+          <option value="insult">Оскорбление</option>
+          <option value="harassment">Преследование</option>
+          <option value="other">Другое</option>
+        </select>
+        <textarea id="reportText" class="auth-input admin-textarea" placeholder="Пояснение (по желанию)" style="min-height:70px;margin-bottom:8px"></textarea>
+        <button class="auth-btn" id="sendReportBtn">Отправить жалобу</button>
+        <p class="auth-error" id="reportError"></p>
+      </div>
+    </div>
+
+    <!-- блокировка: только для админа на чужом профиле -->
+    <div id="adminBlock" class="profile-actions" style="display:none">
+      <button class="delete-btn" id="blockUserBtn" style="width:100%;padding:10px"></button>
+    </div>
   </aside>
 
-  <!-- ПРАВАЯ ЧАСТЬ ЗАКЛАДКИ -->
+  <!-- ПРАВАЯ ЧАСТЬ -->
   <main class="profile-main">
-    <h2 class="admin-section-title">Закладки</h2>
-    <div id="bookmarksList" class="admin-works-list">
-      <p class="loading-text">Загрузка...</p>
-    </div>
+    <section class="profile-section" id="bookmarksSection" style="display:none">
+      <h2 class="admin-section-title">Закладки</h2>
+      <div id="bookmarksList" class="admin-works-list">
+        <p class="loading-text">Загрузка...</p>
+      </div>
+    </section>
+
+    <section class="profile-section">
+      <h2 class="admin-section-title">Комментарии</h2>
+      <div id="userComments" class="profile-comments-list">
+        <p class="loading-text">Загрузка...</p>
+      </div>
+    </section>
   </main>
 
 </div>
 
+<footer class="footer">
+  © 2026 Rayma Suzua/Rintarocan (Рэйма Сузуя/Ринтаросан). Все персонажи, миры, текстовые материалы и произведения являются интеллектуальной собственностью автора.<br>
+  Любое копирование или использование без разрешения запрещено.
+</footer>
+
+<script src="js/lightbox.js"></script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js";
   import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js";
-  import { getFirestore, doc,deleteDoc, getDoc, updateDoc, collection, query, where, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, updateDoc, addDoc, deleteDoc, collection, query, where, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyDoRa8vf2rjzgRG4nhf46Ps0rfsy7Vkj14",
@@ -82,7 +123,14 @@
   const auth = getAuth(app);
   const db = getFirestore(app);
   const ADMIN_UID = "9jPX9LEJz5dlbHe2sUbXO4SfzJ02";
-  let isAdmin = false;
+
+  const $ = id => document.getElementById(id);
+
+  function esc(s) {
+    return String(s ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
 
   async function uploadFile(file) {
     const formData = new FormData();
@@ -96,89 +144,153 @@
     return data.secure_url;
   }
 
-  onAuthStateChanged(auth, async (user) => {
+  // ===== шапка =====
+  function renderHeader(user) {
+    const box = $("authButtons");
     if (!user) {
-      window.location.href = "login.html";
+      box.innerHTML = `<a href="login.html" class="nav-btn">Войти</a>`;
       return;
     }
-
-    isAdmin = !!user && user.uid === ADMIN_UID;
-    const authButtons = document.getElementById("authButtons");
-    //проверка бана
-    onSnapshot(doc(db, "users", user.uid), async (snap) => {
-      if (snap.exists() && snap.data().blocked) {
-        await signOut(auth);
-        window.location.href = "login.html";
-      }
-    });
-
-    authButtons.innerHTML = `
-            ${isAdmin ? '<a href="admin.html" class="nav-btn admin-btn">Админ</a>' : ''}
+    const admin = user.uid === ADMIN_UID;
+    box.innerHTML = `
+            ${admin ? '<a href="admin.html" class="nav-btn admin-btn">Админ</a>' : ''}
+            <button class="notif-bell" id="notifBell">🔔 <span class="notif-count" id="notifCount" style="display:none">0</span></button>
+            <a href="profile.html" class="nav-btn" style="background:transparent;border:1px solid var(--border);color:var(--text-muted)">Профиль</a>
+            <button class="nav-btn logout-btn" id="logoutBtn">Выйти</button>
         `;
-
-    //данные пользователя
-    const userDoc = await getDoc(doc(db, "users", user.uid));
-    const userData = userDoc.exists() ? userDoc.data() : {};
-
-    document.getElementById("profileEmail").textContent = user.email;
-    document.getElementById("profileNameDisplay").textContent = userData.name || "Без имени";
-    document.getElementById("profileNameInput").value = userData.name || "";
-
-    const avatar = document.getElementById("profileAvatar");
-    if (userData.avatar) {
-      avatar.src = userData.avatar;
-    } else {
-      avatar.src = "";
-      avatar.style.background = "var(--accent)";
-    }
-
-    //выход
-    document.getElementById("logoutBtn").addEventListener("click", async () => {
+    $("logoutBtn").addEventListener("click", async () => {
       await signOut(auth);
       window.location.href = "index.html";
     });
+  }
 
-    //редактировать ник
-    document.getElementById("editNameBtn").addEventListener("click", () => {
-      document.getElementById("profileNameForm").style.display = "block";
-      document.getElementById("editNameBtn").style.display = "none";
+  // ===== уведомления =====
+  function loadNotifications(userId) {
+    const q = query(
+            collection(db, "notifications"),
+            where("userId", "==", userId),
+            where("read", "==", false)
+    );
+    onSnapshot(q, (snap) => {
+      const countEl = $("notifCount");
+      if (countEl) {
+        if (snap.size > 0) {
+          countEl.textContent = snap.size;
+          countEl.style.display = "inline";
+        } else {
+          countEl.style.display = "none";
+        }
+      }
+      const bell = $("notifBell");
+      if (bell) bell.onclick = () => showNotifications(snap.docs);
     });
+  }
 
-    document.getElementById("cancelNameBtn").addEventListener("click", () => {
-      document.getElementById("profileNameForm").style.display = "none";
-      document.getElementById("editNameBtn").style.display = "inline-block";
+  function showNotifications(docs) {
+    const existing = $("notifDropdown");
+    if (existing) { existing.remove(); return; }
+
+    const dropdown = document.createElement("div");
+    dropdown.id = "notifDropdown";
+    dropdown.className = "notif-dropdown";
+
+    if (docs.length === 0) {
+      dropdown.innerHTML = `<p class="loading-text" style="padding:16px">Уведомлений нет</p>`;
+    } else {
+      docs.forEach(d => {
+        const n = d.data();
+        const date = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
+        dropdown.innerHTML += `
+                    <a href="${esc(n.link)}" class="notif-item" data-id="${d.id}">
+                        <div class="notif-text">${esc(n.text)}</div>
+                        <div class="notif-date">${date}</div>
+                    </a>
+                `;
+      });
+      dropdown.innerHTML += `<button class="notif-clear" id="notifClear">Отметить все прочитанными</button>`;
+    }
+
+    $("notifBell").after(dropdown);
+
+    dropdown.querySelectorAll(".notif-item").forEach(item => {
+      item.addEventListener("click", async () => {
+        await updateDoc(doc(db, "notifications", item.dataset.id), { read: true });
+      });
     });
-
-    document.getElementById("saveNameBtn").addEventListener("click", async () => {
-      const newName = document.getElementById("profileNameInput").value.trim();
-      if (!newName) return;
-      await updateDoc(doc(db, "users", user.uid), { name: newName });
-      document.getElementById("profileNameDisplay").textContent = newName;
-      document.getElementById("profileNameForm").style.display = "none";
-      document.getElementById("editNameBtn").style.display = "inline-block";
+    $("notifClear")?.addEventListener("click", async () => {
+      await Promise.all(docs.map(d => updateDoc(doc(db, "notifications", d.id), { read: true })));
+      dropdown.remove();
+      $("notifCount").style.display = "none";
     });
+    document.addEventListener("click", (e) => {
+      if (!dropdown.contains(e.target) && e.target.id !== "notifBell") dropdown.remove();
+    }, { once: true });
+  }
 
-    //загрузка аватарки
-    document.getElementById("avatarEditBtn").addEventListener("click", () => {
-      document.getElementById("avatarInput").click();
+  // ===== комментарии пользователя =====
+  function excerpt(html) {
+    const prepared = String(html || "").replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/g, "[спойлер]");
+    // DOMParser ничего не выполняет и не грузит картинки
+    const parsed = new DOMParser().parseFromString(prepared, "text/html");
+    parsed.querySelectorAll(".spoiler").forEach(s => s.replaceWith(parsed.createTextNode("[спойлер]")));
+    const t = (parsed.body.textContent || "").trim();
+    return t.length > 200 ? t.slice(0, 200) + "…" : t;
+  }
+
+  function commentLink(c) {
+    // сначала собираем ссылку из id, чтобы не зависеть от адреса сайта на момент написания
+    if (c.workId) return `work.html?id=${c.workId}`;
+    if (c.characterId) return `character.html?id=${c.characterId}`;
+    return c.link || null;
+  }
+
+  async function loadUserComments(userId) {
+    const list = $("userComments");
+    const snap = await getDocs(query(collection(db, "comments"), where("userId", "==", userId)));
+    const items = [];
+    snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+    if (items.length === 0) {
+      list.innerHTML = `<p class="loading-text">Комментариев пока нет</p>`;
+      return;
+    }
+
+    list.innerHTML = "";
+    items.forEach(c => {
+      const item = document.createElement("div");
+      item.className = "profile-comment";
+
+      const meta = document.createElement("div");
+      meta.className = "profile-comment-meta";
+      const date = c.createdAt?.toDate?.()?.toLocaleString("ru-RU", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      }) || "";
+      const left = document.createElement("span");
+      left.textContent = (c.parentId ? "↩ ответ · " : "") + date;
+      meta.appendChild(left);
+
+      const link = commentLink(c);
+      if (link) {
+        const a = document.createElement("a");
+        a.href = link;
+        a.textContent = "Перейти →";
+        meta.appendChild(a);
+      }
+
+      const text = document.createElement("div");
+      text.className = "profile-comment-text";
+      text.textContent = excerpt(c.text);
+
+      item.appendChild(meta);
+      item.appendChild(text);
+      list.appendChild(item);
     });
+  }
 
-    document.getElementById("avatarInput").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      document.getElementById("avatarEditBtn").textContent = "Загружаем...";
-      const url = await uploadFile(file);
-      await updateDoc(doc(db, "users", user.uid), { avatar: url });
-      document.getElementById("profileAvatar").src = url;
-      document.getElementById("avatarEditBtn").textContent = "Изменить фото";
-    });
-
-    //загрузка закладок
-    await loadBookmarks(user.uid);
-  });
-
+  // ===== закладки (только у владельца) =====
   async function loadBookmarks(userId) {
-    const list = document.getElementById("bookmarksList");
+    const list = $("bookmarksList");
     const snap = await getDocs(query(collection(db, "bookmarks"), where("userId", "==", userId)));
 
     if (snap.empty) {
@@ -187,14 +299,14 @@
     }
 
     list.innerHTML = "";
-    for (const d of snap.docs) {
+    snap.docs.forEach(d => {
       const b = d.data();
       let link = "#";
       let subtitle = "";
 
       if (b.workId && b.pageId) {
         link = `work.html?id=${b.workId}&page=${b.pageId}`;
-        subtitle = b.workTitle || "Произведение";
+        subtitle = "Произведение";
       } else if (b.characterId && b.pageId) {
         link = `character.html?id=${b.characterId}&page=${b.pageId}`;
         subtitle = "Персонаж";
@@ -208,33 +320,201 @@
 
       const date = b.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
       list.innerHTML += `
-           <div class="admin-work-item" id="bookmark-${d.id}">
-                <div style="flex:1">
-                    <div class="admin-work-name">
-                        <a href="${link}" style="color:var(--accent);text-decoration:none">${b.title || "Без названия"}</a>
+                <div class="admin-work-item" id="bookmark-${d.id}">
+                    <div style="flex:1">
+                        <div class="admin-work-name">
+                            <a href="${link}" style="color:var(--accent);text-decoration:none">${esc(b.title || "Без названия")}</a>
+                        </div>
+                        <div class="admin-work-desc">
+                            ${b.parentTitle ? `<span>${esc(b.parentTitle)}</span> · ` : ""}<span>${subtitle}</span>${date ? ` · ${date}` : ""}
+                        </div>
                     </div>
-                    <div class="admin-work-desc">
-                        ${b.parentTitle ? `<span>${b.parentTitle}</span> · ` : ""}
-                        <span>${subtitle}</span>
-                        ${date ? ` · ${date}` : ""}
-                    </div>
+                    <button class="delete-btn" data-id="${d.id}">Удалить</button>
                 </div>
-                <button class="delete-btn" data-id="${d.id}">Удалить</button>
-            </div>
-        `;
-    }
+            `;
+    });
 
     list.querySelectorAll(".delete-btn").forEach(btn => {
       btn.addEventListener("click", async () => {
         await deleteDoc(doc(db, "bookmarks", btn.dataset.id));
-        document.getElementById(`bookmark-${btn.dataset.id}`).remove();
+        $(`bookmark-${btn.dataset.id}`)?.remove();
       });
     });
   }
+
+  // ===== основная логика страницы =====
+  async function initPage(user) {
+    const params = new URLSearchParams(window.location.search);
+    const viewId = params.get("id") || user?.uid;
+
+    if (!viewId) {
+      window.location.href = "login.html";
+      return;
+    }
+
+    const isOwn = !!user && user.uid === viewId;
+    const isAdmin = !!user && user.uid === ADMIN_UID;
+
+    const snap = await getDoc(doc(db, "users", viewId));
+    if (!snap.exists()) {
+      $("profileRoot").innerHTML = `<p class="loading-text" style="padding:48px">Пользователь не найден.</p>`;
+      return;
+    }
+    const data = snap.data();
+
+    if (data.blocked && !isAdmin && !isOwn) {
+      $("profileRoot").innerHTML = `<p class="loading-text" style="padding:48px">Этот пользователь заблокирован.</p>`;
+      return;
+    }
+
+    // имя и аватарка
+    document.title = data.name || "Профиль";
+    $("profileNameDisplay").textContent = data.name || "Без имени";
+    const avatar = $("profileAvatar");
+    if (data.avatar) {
+      avatar.style.backgroundImage = `url('${data.avatar}')`;
+      avatar.classList.remove("profile-avatar-letter");
+      avatar.style.background = `url('${data.avatar}') center/cover`;
+    } else {
+      avatar.textContent = (data.name || "?")[0].toUpperCase();
+    }
+    if (data.blocked) $("blockedBadge").style.display = "inline-block";
+
+    // ---------- свой профиль ----------
+    if (isOwn) {
+      $("ownBlock").style.display = "block";
+      $("avatarEditBtn").style.display = "inline-block";
+      $("bookmarksSection").style.display = "block";
+      $("profileEmail").textContent = user.email;
+      $("profileNameInput").value = data.name || "";
+
+      $("editNameBtn").addEventListener("click", () => {
+        $("profileNameForm").style.display = "block";
+        $("editNameBtn").style.display = "none";
+      });
+      $("cancelNameBtn").addEventListener("click", () => {
+        $("profileNameForm").style.display = "none";
+        $("editNameBtn").style.display = "inline-block";
+      });
+      $("saveNameBtn").addEventListener("click", async () => {
+        const newName = $("profileNameInput").value.trim();
+        if (!newName) return;
+        await updateDoc(doc(db, "users", user.uid), { name: newName });
+        $("profileNameDisplay").textContent = newName;
+        if (!data.avatar) avatar.textContent = newName[0].toUpperCase();
+        $("profileNameForm").style.display = "none";
+        $("editNameBtn").style.display = "inline-block";
+      });
+
+      $("avatarEditBtn").addEventListener("click", () => $("avatarInput").click());
+      $("avatarInput").addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        $("avatarEditBtn").textContent = "Загружаем...";
+        try {
+          const url = await uploadFile(file);
+          await updateDoc(doc(db, "users", user.uid), { avatar: url });
+          avatar.textContent = "";
+          avatar.classList.remove("profile-avatar-letter");
+          avatar.style.background = `url('${url}') center/cover`;
+          data.avatar = url;
+        } catch (err) {
+          console.error("avatar error:", err);
+        }
+        $("avatarEditBtn").textContent = "Изменить фото";
+        e.target.value = "";
+      });
+
+      await loadBookmarks(user.uid);
+    }
+
+    // ---------- чужой профиль ----------
+    if (!isOwn) {
+      // жалоба (только для вошедших)
+      if (user) {
+        $("reportBlock").style.display = "block";
+        $("reportToggleBtn").addEventListener("click", () => {
+          const f = $("reportForm");
+          f.style.display = f.style.display === "none" ? "block" : "none";
+        });
+        $("sendReportBtn").addEventListener("click", async () => {
+          const reason = $("reportReason").value;
+          const text = $("reportText").value.trim();
+          const errorEl = $("reportError");
+          errorEl.style.color = "var(--error)";
+          if (!reason) { errorEl.textContent = "Выбери причину"; return; }
+
+          try {
+            await addDoc(collection(db, "reports"), {
+              reportedUserId: viewId,
+              reportedUserName: data.name || "Без имени",
+              reporterUserId: user.uid,
+              reason, text,
+              createdAt: new Date(),
+              reviewed: false
+            });
+            await addDoc(collection(db, "notifications"), {
+              userId: ADMIN_UID,
+              type: "report",
+              text: `Жалоба на ${data.name || "пользователя"}: ${reason}`,
+              link: `profile.html?id=${viewId}`,
+              read: false,
+              createdAt: new Date()
+            });
+            errorEl.style.color = "#4caf50";
+            errorEl.textContent = "Жалоба отправлена!";
+            $("reportReason").value = "";
+            $("reportText").value = "";
+            setTimeout(() => { $("reportForm").style.display = "none"; errorEl.textContent = ""; }, 2000);
+          } catch (err) {
+            errorEl.textContent = err.message;
+          }
+        });
+      }
+
+      // блокировка (только админ)
+      if (isAdmin) {
+        $("adminBlock").style.display = "block";
+        const btn = $("blockUserBtn");
+        let blocked = !!data.blocked;
+        const refresh = () => {
+          btn.textContent = blocked ? "✅ Разблокировать" : "🚫 Заблокировать";
+          $("blockedBadge").style.display = blocked ? "inline-block" : "none";
+        };
+        refresh();
+        btn.addEventListener("click", async () => {
+          const msg = blocked ? "Разблокировать пользователя?" : "Заблокировать пользователя навсегда?";
+          if (!confirm(msg)) return;
+          blocked = !blocked;
+          await updateDoc(doc(db, "users", viewId), { blocked });
+          refresh();
+        });
+      }
+    }
+
+    await loadUserComments(viewId);
+  }
+
+  // ===== запуск =====
+  let started = false;
+  onAuthStateChanged(auth, async (user) => {
+    renderHeader(user);
+
+    if (user) {
+      loadNotifications(user.uid);
+      // если аккаунт заблокировали, пока человек на сайте, выкидываем его
+      onSnapshot(doc(db, "users", user.uid), async (snap) => {
+        if (snap.exists() && snap.data().blocked && user.uid !== ADMIN_UID) {
+          await signOut(auth);
+          window.location.href = "login.html";
+        }
+      });
+    }
+
+    if (started) return;
+    started = true;
+    await initPage(user);
+  });
 </script>
-<footer class="footer">
-  © 2026 Rayma Suzua/Rintarocan (Рэйма Сузуя/Ринтаросан). Все персонажи, миры, текстовые материалы и произведения являются интеллектуальной собственностью автора.<br>
-  Любое копирование или использование без разрешения запрещено.
-</footer>
 </body>
 </html>
