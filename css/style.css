@@ -4058,3 +4058,134 @@ html {
     line-height: 1.6;
     word-break: break-word;
 }
+/* ===== ЖАЛОБЫ В АДМИНКЕ ===== */
+.reports-badge {
+    display: inline-block;
+    margin-left: 6px;
+    min-width: 18px;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: var(--error);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    text-align: center;
+}
+
+.reports-filter {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+}
+
+.reports-filter-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+}
+
+.reports-filter-btn:hover,
+.reports-filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.reports-list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.report-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--error);
+    border-radius: 10px;
+    padding: 14px 16px;
+}
+
+.report-card.report-done {
+    border-left-color: var(--border);
+    opacity: 0.65;
+}
+
+.report-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.report-reason {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--error);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.report-date {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.report-row {
+    font-size: 14px;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.report-label {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.report-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.report-link:hover { text-decoration: underline; }
+
+.report-blocked {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--error);
+    border-radius: 5px;
+    padding: 1px 7px;
+}
+
+.report-text {
+    margin: 10px 0;
+    padding: 10px 12px;
+    background: var(--bg-input);
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.report-text-empty {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.report-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}

@@ -35,6 +35,7 @@
   <!-- САЙДБАР -->
   <aside class="admin-sidebar">
     <h3 class="sidebar-title">Панель админа</h3>
+    <button class="sidebar-btn" id="btnReports">Жалобы <span class="reports-badge" id="reportsBadge" style="display:none">0</span></button>
     <button class="sidebar-btn" id="btnUniverses">Вселенные</button>
     <button class="sidebar-btn active" id="btnWorks">Произведения</button>
     <button class="sidebar-btn" id="btnNewUniverse">+ Новая вселенная</button>
@@ -293,6 +294,19 @@
       <div id="secretEditor" class="quill-editor"></div>
       <button class="auth-btn" id="saveSecretBtn" style="margin-top:16px">Сохранить</button>
       <p class="auth-error" id="secretError"></p>
+    </div>
+
+    <!-- ЖАЛОБЫ -->
+    <div id="sectionReports" style="display:none">
+      <h2 class="admin-section-title">Жалобы</h2>
+      <div class="reports-filter">
+        <button class="reports-filter-btn active" data-filter="new">Новые</button>
+        <button class="reports-filter-btn" data-filter="done">Рассмотренные</button>
+        <button class="reports-filter-btn" data-filter="all">Все</button>
+      </div>
+      <div id="reportsList" class="reports-list">
+        <p class="loading-text">Загрузка...</p>
+      </div>
     </div>
 
   </main>
@@ -755,6 +769,8 @@
     });
   }
   const sections = {
+    btnReports: "sectionReports",
+    btnUniverses: "sectionUniverses",
     btnUniverses: "sectionUniverses",
     btnWorks: "sectionWorks",
     btnNewUniverse: "sectionNewUniverse",
@@ -775,6 +791,7 @@
       document.querySelectorAll(".sidebar-btn").forEach(b => b.classList.remove("active"));
       document.getElementById(sections[btnId]).style.display = "block";
       document.getElementById(btnId).classList.add("active");
+      if (btnId === "btnReports") loadReports();
       if (btnId === "btnUniverses") loadUniversesList();
       if (btnId === "btnNewWork") loadUniversesSelect();
       if (btnId === "btnNewPage") { loadWorksSelect(); loadCharactersSelect(); loadSecretsSelect(); }
@@ -1632,8 +1649,154 @@
       preview.appendChild(img);
     });
   });
+  // ===== ЖАЛОБЫ =====
+  const REPORT_REASONS = {
+    spam: "Спам",
+    insult: "Оскорбление",
+    harassment: "Преследование",
+    other: "Другое"
+  };
+
+  let reportsFilter = "new";
+  const reportUsersCache = new Map();
+
+  function escReport(s) {
+    return String(s ?? "").replace(/[&<>"']/g, ch => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[ch]));
+  }
+
+  async function getReportUser(uid) {
+    if (!uid) return null;
+    if (reportUsersCache.has(uid)) return reportUsersCache.get(uid);
+    let data = null;
+    try {
+      const snap = await getDoc(doc(db, "users", uid));
+      data = snap.exists() ? snap.data() : null;
+    } catch (e) {
+      console.error("user load error:", e);
+    }
+    reportUsersCache.set(uid, data);
+    return data;
+  }
+
+  async function refreshReportsBadge() {
+    const badge = document.getElementById("reportsBadge");
+    if (!badge) return;
+    try {
+      const snap = await getDocs(collection(db, "reports"));
+      let count = 0;
+      snap.forEach(d => { if (!d.data().reviewed) count++; });
+      badge.textContent = count;
+      badge.style.display = count > 0 ? "inline-block" : "none";
+    } catch (e) {
+      console.error("badge error:", e);
+    }
+  }
+
+  async function loadReports() {
+    const list = document.getElementById("reportsList");
+    list.innerHTML = `<p class="loading-text">Загрузка...</p>`;
+
+    const snap = await getDocs(collection(db, "reports"));
+    let items = [];
+    snap.forEach(d => items.push({ id: d.id, ...d.data() }));
+    items.sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+
+    if (reportsFilter === "new") items = items.filter(r => !r.reviewed);
+    if (reportsFilter === "done") items = items.filter(r => r.reviewed);
+
+    if (items.length === 0) {
+      list.innerHTML = `<p class="loading-text">Жалоб нет</p>`;
+      refreshReportsBadge();
+      return;
+    }
+
+    list.innerHTML = "";
+
+    for (const r of items) {
+      const reported = await getReportUser(r.reportedUserId);
+      const reporter = await getReportUser(r.reporterUserId);
+      const isBlocked = !!reported?.blocked;
+      const date = r.createdAt?.toDate?.()?.toLocaleString("ru-RU", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      }) || "";
+
+      const card = document.createElement("div");
+      card.className = "report-card" + (r.reviewed ? " report-done" : "");
+      card.id = `report-${r.id}`;
+      card.innerHTML = `
+            <div class="report-head">
+                <span class="report-reason">${escReport(REPORT_REASONS[r.reason] || r.reason || "—")}</span>
+                <span class="report-date">${date}</span>
+            </div>
+            <div class="report-row">
+                <span class="report-label">На кого:</span>
+                <a href="profile.html?id=${escReport(r.reportedUserId)}" target="_blank" class="report-link">${escReport(reported?.name || r.reportedUserName || "Без имени")}</a>
+                ${isBlocked ? `<span class="report-blocked">заблокирован</span>` : ""}
+            </div>
+            <div class="report-row">
+                <span class="report-label">От кого:</span>
+                <a href="profile.html?id=${escReport(r.reporterUserId)}" target="_blank" class="report-link">${escReport(reporter?.name || "Неизвестно")}</a>
+            </div>
+            ${r.text
+              ? `<div class="report-text">${escReport(r.text)}</div>`
+              : `<div class="report-text report-text-empty">Без пояснения</div>`}
+            <div class="report-actions">
+                <button class="nav-btn report-toggle" data-id="${r.id}">${r.reviewed ? "Вернуть в новые" : "✓ Рассмотрено"}</button>
+                <button class="delete-btn report-block" data-id="${r.id}" data-uid="${escReport(r.reportedUserId)}" data-blocked="${isBlocked}">${isBlocked ? "✅ Разблокировать" : "🚫 Заблокировать"}</button>
+                <button class="delete-btn report-delete" data-id="${r.id}">Удалить</button>
+            </div>
+        `;
+      list.appendChild(card);
+    }
+
+    // рассмотрено / вернуть
+    list.querySelectorAll(".report-toggle").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const card = document.getElementById(`report-${btn.dataset.id}`);
+        const nowDone = !card.classList.contains("report-done");
+        await updateDoc(doc(db, "reports", btn.dataset.id), { reviewed: nowDone });
+        await loadReports();
+      });
+    });
+
+    // блокировка / разблокировка
+    list.querySelectorAll(".report-block").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        const blockedNow = btn.dataset.blocked === "true";
+        const msg = blockedNow ? "Разблокировать пользователя?" : "Заблокировать пользователя навсегда?";
+        if (!confirm(msg)) return;
+        await updateDoc(doc(db, "users", btn.dataset.uid), { blocked: !blockedNow });
+        reportUsersCache.delete(btn.dataset.uid);
+        await loadReports();
+      });
+    });
+
+    // удаление
+    list.querySelectorAll(".report-delete").forEach(btn => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Удалить жалобу?")) return;
+        await deleteDoc(doc(db, "reports", btn.dataset.id));
+        await loadReports();
+      });
+    });
+
+    refreshReportsBadge();
+  }
+
+  //  Новые / Рассмотренные / Все
+  document.querySelectorAll(".reports-filter-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".reports-filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      reportsFilter = btn.dataset.filter;
+      loadReports();
+    });
+  });
 
   loadWorksList();
+  refreshReportsBadge();
 </script>
 <footer class="footer">
   © 2026 Rayma Suzua/Rintarocan (Рэйма Сузуя/Ринтаросан). Все персонажи, миры, текстовые материалы и произведения являются интеллектуальной собственностью автора.<br>
