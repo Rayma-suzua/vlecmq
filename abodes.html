@@ -20,7 +20,7 @@
     <script type="text/javascript" src="//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
 
     <style>
-        /* ===== Страница обителей ===== */
+        /* Страница обителей */
         .abodes-page { max-width: 1200px; margin: 0 auto; padding: 32px 24px 72px; }
 
         .abodes-top { text-align: center; margin-bottom: 36px; }
@@ -35,7 +35,7 @@
             align-items: start;
         }
 
-        /* --- круг --- */
+        /* круг */
         .abodes-ring { width: 100%; height: auto; display: block; }
         .ring-orbit { fill: none; stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 6; }
         .ring-spoke { stroke: var(--border); stroke-width: 1; }
@@ -63,7 +63,7 @@
         .ring-node.active .ring-badge { fill: var(--node-color, var(--accent, #4a6cf7)); stroke: none; }
         .ring-node.active .ring-badge-num { fill: #fff; }
 
-        /* --- сетка для телефонов (вместо круга) --- */
+        /* сетка для телефонов */
         .abodes-grid { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
         .abode-chip {
             display: flex; flex-direction: column; align-items: center; gap: 6px;
@@ -201,11 +201,11 @@
     const db = getFirestore(app);
     const ADMIN_UID = "9jPX9LEJz5dlbHe2sUbXO4SfzJ02";
 
-    // ====== ТЕКСТЫ СТРАНИЦЫ (можно менять) ======
+    // ТЕКСТЫ СТРАНИЦЫ
     const PAGE_TITLE = "12 Небесных обителей";
     const PAGE_SUBTITLE = "Обители Верховных драконов";
     const RULER_LABEL = "Правитель";
-    // ============================================
+    //-----------
 
     const params = new URLSearchParams(window.location.search);
     const universeId = params.get("id");
@@ -264,7 +264,7 @@
         status.style.display = "none";
         document.getElementById("abodesLayout").style.display = "grid";
 
-        // ---------- круг ----------
+        // круг
         const ring = document.getElementById("ring");
         const grid = document.getElementById("abodesGrid");
         const CX = 280, CY = 280, R = 210, NODE_R = 38, CENTER_R = 78;
@@ -353,7 +353,7 @@
             chips.push(chip);
         });
 
-        // ---------- карточка ----------
+        // карточка
         const card = document.getElementById("abodeCard");
         let current = -1;
 
@@ -405,7 +405,6 @@
             chips.forEach((c, k) => c.classList.toggle("active", k === i));
             renderCard(i);
 
-            //ссылка запоминает выбранную обитель
             const url = new URL(window.location.href);
             url.searchParams.set("abode", numOf(abodes[i], i));
             history.replaceState(null, "", url);
@@ -417,80 +416,15 @@
             if (e.key === "ArrowLeft" || e.key === "ArrowUp") select((current - 1 + abodes.length) % abodes.length);
         });
 
-        // стартовая обитель: ?abode=5 (по номеру) или первая
         const wanted = params.get("abode");
         let startIdx = abodes.findIndex((a, i) => String(numOf(a, i)) === wanted || a.id === wanted);
         if (startIdx < 0) startIdx = 0;
         select(startIdx);
     }
 
-    // ====== УВЕДОМЛЕНИЯ ======
-    function loadNotifications(userId) {
-        const q = query(
-            collection(db, "notifications"),
-            where("userId", "==", userId),
-            where("read", "==", false)
-        );
 
-        onSnapshot(q, (snap) => {
-            const countEl = document.getElementById("notifCount");
-            if (countEl) {
-                if (snap.size > 0) {
-                    countEl.textContent = snap.size;
-                    countEl.style.display = "inline";
-                } else {
-                    countEl.style.display = "none";
-                }
-            }
-            const bell = document.getElementById("notifBell");
-            if (bell) bell.onclick = () => showNotifications(snap.docs, userId);
-        });
-    }
 
-    function showNotifications(docs, userId) {
-        const existing = document.getElementById("notifDropdown");
-        if (existing) { existing.remove(); return; }
-
-        const dropdown = document.createElement("div");
-        dropdown.id = "notifDropdown";
-        dropdown.className = "notif-dropdown";
-
-        if (docs.length === 0) {
-            dropdown.innerHTML = `<p class="loading-text" style="padding:16px">Уведомлений нет</p>`;
-        } else {
-            docs.forEach((d) => {
-                const n = d.data();
-                const date = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
-                dropdown.innerHTML += `
-          <a href="${n.link}" class="notif-item" data-id="${d.id}">
-            <div class="notif-text">${n.text}</div>
-            <div class="notif-date">${date}</div>
-          </a>
-        `;
-            });
-            dropdown.innerHTML += `<button class="notif-clear" id="notifClear">Отметить все прочитанными</button>`;
-        }
-
-        document.getElementById("notifBell").after(dropdown);
-
-        dropdown.querySelectorAll(".notif-item").forEach((item) => {
-            item.addEventListener("click", async () => {
-                await updateDoc(doc(db, "notifications", item.dataset.id), { read: true });
-            });
-        });
-
-        document.getElementById("notifClear")?.addEventListener("click", async () => {
-            await Promise.all(docs.map((d) => updateDoc(doc(db, "notifications", d.id), { read: true })));
-            dropdown.remove();
-            document.getElementById("notifCount").style.display = "none";
-        });
-
-        document.addEventListener("click", (e) => {
-            if (!dropdown.contains(e.target) && e.target.id !== "notifBell") dropdown.remove();
-        }, { once: true });
-    }
-
-    // ====== ШАПКА: вход / профиль ======
+    // ШАПКА: вход / профиль
     onAuthStateChanged(auth, async (user) => {
         const authButtons = document.getElementById("authButtons");
         if (user) {

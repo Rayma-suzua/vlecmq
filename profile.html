@@ -57,7 +57,7 @@
       </div>
     </div>
 
-    <!-- жалоба: только на чужом профиле -->
+    <!-- жалоба -->
     <div id="reportBlock" class="profile-actions" style="display:none">
       <button class="profile-edit-btn" id="reportToggleBtn">⚠️ Пожаловаться</button>
       <div id="reportForm" style="display:none;margin-top:12px">
@@ -74,7 +74,7 @@
       </div>
     </div>
 
-    <!-- блокировка: только для админа на чужом профиле -->
+    <!-- блокировка -->
     <div id="adminBlock" class="profile-actions" style="display:none">
       <button class="delete-btn" id="blockUserBtn" style="width:100%;padding:10px"></button>
     </div>
@@ -164,7 +164,7 @@
     });
   }
 
-  // ===== уведомления =====
+  // уведы
   function loadNotifications(userId) {
     const q = query(
             collection(db, "notifications"),
@@ -186,51 +186,108 @@
     });
   }
 
-  function showNotifications(docs) {
-    const existing = $("notifDropdown");
-    if (existing) { existing.remove(); return; }
+  function showNotifications(docs, userId) {
+    const existing = document.getElementById("notifDropdown");
+    if (existing) {
+      existing._cleanup?.();
+      existing.remove();
+      return;
+    }
+
+    const bell = document.getElementById("notifBell");
+    if (!bell) return;
 
     const dropdown = document.createElement("div");
     dropdown.id = "notifDropdown";
     dropdown.className = "notif-dropdown";
 
+    function onOutside(e) {
+      if (dropdown.contains(e.target) || e.target.closest("#notifBell")) return;
+      close();
+    }
+    function onKey(e) {
+      if (e.key === "Escape") close();
+    }
+    function cleanup() {
+      document.removeEventListener("pointerdown", onOutside, true);
+      document.removeEventListener("keydown", onKey);
+    }
+    function close() {
+      cleanup();
+      dropdown.remove();
+    }
+    dropdown._cleanup = cleanup;
+
+    function safeLink(url) {
+      try {
+        const u = new URL(url, window.location.href);
+        return /^https?:$/.test(u.protocol) ? u.href : "#";
+      } catch {
+        return "#";
+      }
+    }
+
     if (docs.length === 0) {
-      dropdown.innerHTML = `<p class="loading-text" style="padding:16px">Уведомлений нет</p>`;
+      const p = document.createElement("p");
+      p.className = "loading-text";
+      p.style.padding = "16px";
+      p.textContent = "Уведомлений нет";
+      dropdown.appendChild(p);
     } else {
       docs.forEach(d => {
         const n = d.data();
-        const date = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
-        dropdown.innerHTML += `
-                    <a href="${esc(n.link)}" class="notif-item" data-id="${d.id}">
-                        <div class="notif-text">${esc(n.text)}</div>
-                        <div class="notif-date">${date}</div>
-                    </a>
-                `;
+
+        const a = document.createElement("a");
+        a.className = "notif-item";
+        a.href = safeLink(n.link);
+
+        const text = document.createElement("div");
+        text.className = "notif-text";
+        text.textContent = n.text || "";
+
+        const date = document.createElement("div");
+        date.className = "notif-date";
+        date.textContent = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
+
+        a.append(text, date);
+
+        a.addEventListener("click", async (e) => {
+          e.preventDefault();
+          close();
+          try {
+            await updateDoc(doc(db, "notifications", d.id), { read: true });
+          } catch (err) {
+            console.error("notification error:", err);
+          }
+          window.location.href = a.href;
+        });
+
+        dropdown.appendChild(a);
       });
-      dropdown.innerHTML += `<button class="notif-clear" id="notifClear">Отметить все прочитанными</button>`;
+
+      const clear = document.createElement("button");
+      clear.className = "notif-clear";
+      clear.textContent = "Отметить все прочитанными";
+      clear.addEventListener("click", async () => {
+        await Promise.all(docs.map(d => updateDoc(doc(db, "notifications", d.id), { read: true })));
+        close();
+        const count = document.getElementById("notifCount");
+        if (count) count.style.display = "none";
+      });
+      dropdown.appendChild(clear);
     }
 
-    $("notifBell").after(dropdown);
+    bell.after(dropdown);
 
-    dropdown.querySelectorAll(".notif-item").forEach(item => {
-      item.addEventListener("click", async () => {
-        await updateDoc(doc(db, "notifications", item.dataset.id), { read: true });
-      });
-    });
-    $("notifClear")?.addEventListener("click", async () => {
-      await Promise.all(docs.map(d => updateDoc(doc(db, "notifications", d.id), { read: true })));
-      dropdown.remove();
-      $("notifCount").style.display = "none";
-    });
-    document.addEventListener("click", (e) => {
-      if (!dropdown.contains(e.target) && e.target.id !== "notifBell") dropdown.remove();
-    }, { once: true });
+    setTimeout(() => {
+      document.addEventListener("pointerdown", onOutside, true);
+      document.addEventListener("keydown", onKey);
+    }, 0);
   }
 
-  // ===== комментарии пользователя =====
+  //  комментарии пользователя
   function excerpt(html) {
     const prepared = String(html || "").replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/g, "[спойлер]");
-    // DOMParser ничего не выполняет и не грузит картинки
     const parsed = new DOMParser().parseFromString(prepared, "text/html");
     parsed.querySelectorAll(".spoiler").forEach(s => s.replaceWith(parsed.createTextNode("[спойлер]")));
     const t = (parsed.body.textContent || "").trim();
@@ -238,7 +295,6 @@
   }
 
   function commentLink(c) {
-    // сначала собираем ссылку из id, чтобы не зависеть от адреса сайта на момент написания
     if (c.workId) return `work.html?id=${c.workId}`;
     if (c.characterId) return `character.html?id=${c.characterId}`;
     return c.link || null;
@@ -288,7 +344,7 @@
     });
   }
 
-  // ===== закладки (только у владельца) =====
+  //  закладки (только у владельца)
   async function loadBookmarks(userId) {
     const list = $("bookmarksList");
     const snap = await getDocs(query(collection(db, "bookmarks"), where("userId", "==", userId)));
@@ -342,7 +398,7 @@
     });
   }
 
-  // ===== основная логика страницы =====
+  // мейн
   async function initPage(user) {
     const params = new URLSearchParams(window.location.search);
     const viewId = params.get("id") || user?.uid;
@@ -380,7 +436,7 @@
     }
     if (data.blocked) $("blockedBadge").style.display = "inline-block";
 
-    // ---------- свой профиль ----------
+    //  свой профиль sssslayy guurll yaasss
     if (isOwn) {
       $("ownBlock").style.display = "block";
       $("avatarEditBtn").style.display = "inline-block";
@@ -428,9 +484,9 @@
       await loadBookmarks(user.uid);
     }
 
-    // ---------- чужой профиль ----------
+    // чужой профиль
     if (!isOwn) {
-      // жалоба (только для вошедших)
+      // жалоба
       if (user) {
         $("reportBlock").style.display = "block";
         $("reportToggleBtn").addEventListener("click", () => {
@@ -495,14 +551,13 @@
     await loadUserComments(viewId);
   }
 
-  // ===== запуск =====
+  //  запуск
   let started = false;
   onAuthStateChanged(auth, async (user) => {
     renderHeader(user);
 
     if (user) {
       loadNotifications(user.uid);
-      // если аккаунт заблокировали, пока человек на сайте, выкидываем его
       onSnapshot(doc(db, "users", user.uid), async (snap) => {
         if (snap.exists() && snap.data().blocked && user.uid !== ADMIN_UID) {
           await signOut(auth);

@@ -3795,11 +3795,9 @@ html {
 @media (max-width: 768px) {
     html { overflow-x: hidden; }
     img, iframe, video { max-width: 100%; }
-
-    /* iOS зумит страницу при фокусе на поле меньше 16px */
     input, textarea, select { font-size: 16px !important; }
 
-    /* --- шапка --- */
+    /* шапка */
     .header-inner {
         height: auto;
         min-height: 56px;
@@ -3814,7 +3812,7 @@ html {
     .nav-username { display: none; }
     #google_translate_element { max-width: 150px; overflow: hidden; }
 
-    /* --- главная --- */
+    /* главная */
     .about-section { padding: 36px 18px; }
     .about-inner { flex-direction: column; text-align: center; gap: 20px; }
     .about-photo { width: 120px; height: 120px; }
@@ -3832,7 +3830,7 @@ html {
     .universe-desc { font-size: 15px; margin-bottom: 20px; }
     .universe-btn { padding: 12px 24px; font-size: 15px; }
 
-    /* --- страница вселенной --- */
+    /* страница вселенной */
     .universe-tabs {
         justify-content: flex-start;
         overflow-x: auto;
@@ -3867,7 +3865,7 @@ html {
     .chars-filter-content { order: 0; width: 100%; margin: 8px 0 0; max-height: none; }
     .chars-filter-inner { max-height: 55vh; }
 
-    /* --- страницы произведений / персонажей / секретные --- */
+    /* страницы произведений / персонажей / секретные */
     .work-hero { height: 240px; }
     .work-hero-content { padding: 20px 16px; }
     .work-hero-title { font-size: 28px; }
@@ -3914,14 +3912,14 @@ html {
     }
     .custom-audio-player { flex-wrap: wrap; }
 
-    /* --- комментарии --- */
+    /* комментарии */
     .comments-section { padding: 28px 14px; }
     .comment-header { flex-wrap: wrap; }
     .replies-container { padding-left: 10px; }
     .comment-form-actions { flex-wrap: wrap; }
     .comment-quill-editor .ql-container { font-size: 16px !important; }
 
-    /* --- уведомления --- */
+    /* уведомления */
     .notif-dropdown {
         position: fixed;
         top: 64px;
@@ -3948,7 +3946,7 @@ html {
     .admin-main { padding: 20px 14px; max-width: 100%; }
     .admin-work-item { flex-wrap: wrap; }
 
-    /* --- профиль, глоссарий, вход, футер --- */
+    /* профиль, глоссарий, вход, футер */
     .profile-layout { flex-direction: column; margin: 24px auto; gap: 24px; }
     .profile-sidebar { width: 100%; min-width: 0; }
     .glossary-layout { padding: 28px 14px; }
@@ -3988,7 +3986,7 @@ html {
 .ql-editor .spoiler.hidden::after {
     content: none !important;
 }
-
+/*------------------*/
 /* ===== ПРОФИЛЬ ===== */
 .profile-avatar-letter {
     display: flex;
@@ -4058,7 +4056,8 @@ html {
     line-height: 1.6;
     word-break: break-word;
 }
-/* ===== ЖАЛОБЫ В АДМИНКЕ ===== */
+/*------------------*/
+/* ЖАЛОБЫ В АДМИНКЕ */
 .reports-badge {
     display: inline-block;
     margin-left: 6px;
@@ -4189,3 +4188,26 @@ html {
     gap: 8px;
     flex-wrap: wrap;
 }
+
+/*------------------*/
+/* НЬЮ ЦИТАТЫ (найти и разобрать старые) */
+body .page-body blockquote,
+body .ql-editor blockquote,
+body .comment-text blockquote {
+    margin: 0;
+    padding: 2px 0 2px 16px;
+    border-left: 3px solid var(--accent);
+    color: var(--text-muted);
+    text-indent: 0;
+}
+
+body .page-body :not(blockquote) + blockquote,
+body .ql-editor :not(blockquote) + blockquote {
+    margin-top: 16px;
+}
+
+body .page-body blockquote + :not(blockquote),
+body .ql-editor blockquote + :not(blockquote) {
+    margin-top: 16px;
+}
+/*------------------*/

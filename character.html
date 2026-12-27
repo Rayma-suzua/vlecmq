@@ -376,117 +376,118 @@
     }
 
     //ГЛОССАРИЙ
+    let tooltipEventsReady = false;
+
     async function initTooltips(db, contentSelector) {
+        const container = document.querySelector(contentSelector);
+        if (!container) return;
+
         const snapshot = await getDocs(collection(db, "glossary"));
         const terms = [];
         snapshot.forEach(d => terms.push({ id: d.id, ...d.data() }));
         if (terms.length === 0) return;
 
-        const container = document.querySelector(contentSelector);
-        if (!container) return;
+        const normKey = s => String(s || "").trim().toLowerCase().replace(/[\s\u00A0]+/g, " ");
 
-        const termById = new Map();
-        terms.forEach(term => termById.set(term.id, term));
-
-        const allForms = [];
+        const byPattern = new Map();
         terms.forEach(term => {
-            allForms.push({ pattern: term.word, term });
-            if (term.forms && term.forms.length > 0) {
-                term.forms.forEach(form => {
-                    allForms.push({ pattern: form, term });
-                });
-            }
+            [term.word, ...(term.forms || [])].forEach(p => {
+                const key = normKey(p);
+                if (key && !byPattern.has(key)) byPattern.set(key, term);
+            });
         });
 
-        allForms.sort((a, b) => b.pattern.length - a.pattern.length);
+        const patterns = [...byPattern.keys()].sort((a, b) => b.length - a.length);
+        if (patterns.length === 0) return;
 
-        function escapeRegex(str) {
-            return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const body = patterns
+            .map(p => escapeRegex(p).replace(/ /g, "[\\s\\u00A0]+"))
+            .join("|");
+
+        const regex = new RegExp(`(?<![\\p{L}\\p{N}_])(${body})(?![\\p{L}\\p{N}_])`, "giu");
+
+        const SKIP = "a, h1, h2, h3, h4, h5, h6, script, style, textarea, button, .term-link";
+
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) {
+            const n = walker.currentNode;
+            if (!n.nodeValue.trim()) continue;
+            if (n.parentElement && n.parentElement.closest(SKIP)) continue;
+            nodes.push(n);
         }
 
-        const patternMap = new Map();
-        allForms.forEach(({ pattern, term }) => {
-            patternMap.set(pattern.toLowerCase(), term);
+        nodes.forEach(node => {
+            const text = node.nodeValue;
+            const matches = [...text.matchAll(regex)];
+            if (matches.length === 0) return;
+
+            const frag = document.createDocumentFragment();
+            let last = 0;
+            matches.forEach(m => {
+                const term = byPattern.get(normKey(m[0]));
+                if (!term) return;
+                if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+
+                const a = document.createElement("a");
+                a.className = "term-link";
+                a.href = `glossary.html#term-${term.id}`;
+                a.dataset.termWord = term.word || "";
+                a.dataset.termShort = term.short || "";
+                a.textContent = m[0];
+                frag.appendChild(a);
+
+                last = m.index + m[0].length;
+            });
+            if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+            node.parentNode.replaceChild(frag, node);
         });
 
-        const combinedPattern = allForms.map(f => escapeRegex(f.pattern)).join("|");
-        const combinedRegex = combinedPattern ? new RegExp(`(${combinedPattern})`, "gi") : null;
-
-        function processNode(node) {
-            if (node.nodeType === 3) {
-                if (node.parentNode && node.parentNode.classList && node.parentNode.classList.contains("term-link")) return;
-                if (!combinedRegex) return;
-
-                const text = node.textContent;
-                combinedRegex.lastIndex = 0;
-                if (!combinedRegex.test(text)) return;
-                combinedRegex.lastIndex = 0;
-
-                const html = text.replace(combinedRegex, (match) => {
-                    const term = patternMap.get(match.toLowerCase());
-                    if (!term) return match;
-                    //только id термина в атрибуте, никакого текста
-                    return `<a class="term-link" data-term-id="${term.id}" href="glossary.html#term-${term.id}">${match}</a>`;
-                });
-
-                const span = document.createElement("span");
-                span.innerHTML = html;
-                node.parentNode.replaceChild(span, node);
-            } else if (node.nodeType === 1 && !["A", "SCRIPT", "STYLE"].includes(node.tagName)) {
-                Array.from(node.childNodes).forEach(processNode);
-            }
-        }
-
-        processNode(container);
+        if (tooltipEventsReady) return;
+        tooltipEventsReady = true;
 
         let tooltip = null;
 
-        document.addEventListener("mouseover", (e) => {
-            const link = e.target.closest(".term-link");
-            if (!link) return;
-            const term = termById.get(link.dataset.termId);
-            if (!term) return;
+        function position(e) {
+            if (!tooltip) return;
+            tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 300) + "px";
+            tooltip.style.top = (e.clientY + 20) + "px";
+        }
 
-            if (tooltip) tooltip.remove();
+        document.addEventListener("mouseover", (e) => {
+            const link = e.target.closest?.(".term-link");
+            if (!link) return;
+            tooltip?.remove();
+
             tooltip = document.createElement("div");
             tooltip.className = "term-tooltip";
 
-            const wordDiv = document.createElement("div");
-            wordDiv.className = "term-tooltip-word";
-            wordDiv.textContent = term.word;
+            const w = document.createElement("div");
+            w.className = "term-tooltip-word";
+            w.textContent = link.dataset.termWord;
 
-            const descDiv = document.createElement("div");
-            descDiv.className = "term-tooltip-desc";
-            descDiv.textContent = term.short;
+            const d = document.createElement("div");
+            d.className = "term-tooltip-desc";
+            d.textContent = link.dataset.termShort;
 
-            const hintDiv = document.createElement("div");
-            hintDiv.className = "term-tooltip-hint";
-            hintDiv.textContent = "Нажми для подробностей";
+            const h = document.createElement("div");
+            h.className = "term-tooltip-hint";
+            h.textContent = "Нажми для подробностей";
 
-            tooltip.appendChild(wordDiv);
-            tooltip.appendChild(descDiv);
-            tooltip.appendChild(hintDiv);
+            tooltip.append(w, d, h);
             document.body.appendChild(tooltip);
-            positionTooltip(e);
+            position(e);
         });
 
-        document.addEventListener("mousemove", (e) => {
-            if (tooltip) positionTooltip(e);
-        });
+        document.addEventListener("mousemove", position);
 
         document.addEventListener("mouseout", (e) => {
-            if (e.target.closest(".term-link") && !e.relatedTarget?.closest(".term-link")) {
-                if (tooltip) { tooltip.remove(); tooltip = null; }
+            if (e.target.closest?.(".term-link") && !e.relatedTarget?.closest?.(".term-link")) {
+                tooltip?.remove();
+                tooltip = null;
             }
         });
-
-        function positionTooltip(e) {
-            if (!tooltip) return;
-            const x = Math.min(e.clientX + 12, window.innerWidth - 300);
-            const y = e.clientY + 20;
-            tooltip.style.left = x + "px";
-            tooltip.style.top = y + "px";
-        }
     }
 
     //САЙДБАР
@@ -1737,51 +1738,104 @@
             }
         });
     }
-    //показ увед (дропдаун)
+
     function showNotifications(docs, userId) {
         const existing = document.getElementById("notifDropdown");
-        if (existing) { existing.remove(); return; }
+        if (existing) {
+            existing._cleanup?.();
+            existing.remove();
+            return;
+        }
+
+        const bell = document.getElementById("notifBell");
+        if (!bell) return;
 
         const dropdown = document.createElement("div");
         dropdown.id = "notifDropdown";
         dropdown.className = "notif-dropdown";
 
+        function onOutside(e) {
+            if (dropdown.contains(e.target) || e.target.closest("#notifBell")) return;
+            close();
+        }
+        function onKey(e) {
+            if (e.key === "Escape") close();
+        }
+        function cleanup() {
+            document.removeEventListener("pointerdown", onOutside, true);
+            document.removeEventListener("keydown", onKey);
+        }
+        function close() {
+            cleanup();
+            dropdown.remove();
+        }
+        dropdown._cleanup = cleanup;
+
+        function safeLink(url) {
+            try {
+                const u = new URL(url, window.location.href);
+                return /^https?:$/.test(u.protocol) ? u.href : "#";
+            } catch {
+                return "#";
+            }
+        }
+
         if (docs.length === 0) {
-            dropdown.innerHTML = `<p class="loading-text" style="padding:16px">Уведомлений нет</p>`;
+            const p = document.createElement("p");
+            p.className = "loading-text";
+            p.style.padding = "16px";
+            p.textContent = "Уведомлений нет";
+            dropdown.appendChild(p);
         } else {
             docs.forEach(d => {
                 const n = d.data();
-                const date = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
-                dropdown.innerHTML += `
-                <a href="${n.link}" class="notif-item" data-id="${d.id}">
-                    <div class="notif-text">${n.text}</div>
-                    <div class="notif-date">${date}</div>
-                </a>
-            `;
+
+                const a = document.createElement("a");
+                a.className = "notif-item";
+                a.href = safeLink(n.link);
+
+                const text = document.createElement("div");
+                text.className = "notif-text";
+                text.textContent = n.text || "";
+
+                const date = document.createElement("div");
+                date.className = "notif-date";
+                date.textContent = n.createdAt?.toDate?.()?.toLocaleDateString("ru-RU") || "";
+
+                a.append(text, date);
+
+                a.addEventListener("click", async (e) => {
+                    e.preventDefault();
+                    close();
+                    try {
+                        await updateDoc(doc(db, "notifications", d.id), { read: true });
+                    } catch (err) {
+                        console.error("notification error:", err);
+                    }
+                    window.location.href = a.href;
+                });
+
+                dropdown.appendChild(a);
             });
-            dropdown.innerHTML += `<button class="notif-clear" id="notifClear">Отметить все прочитанными</button>`;
+
+            const clear = document.createElement("button");
+            clear.className = "notif-clear";
+            clear.textContent = "Отметить все прочитанными";
+            clear.addEventListener("click", async () => {
+                await Promise.all(docs.map(d => updateDoc(doc(db, "notifications", d.id), { read: true })));
+                close();
+                const count = document.getElementById("notifCount");
+                if (count) count.style.display = "none";
+            });
+            dropdown.appendChild(clear);
         }
 
-        document.getElementById("notifBell").after(dropdown);
+        bell.after(dropdown);
 
-        dropdown.querySelectorAll(".notif-item").forEach(item => {
-            item.addEventListener("click", async () => {
-                await updateDoc(doc(db, "notifications", item.dataset.id), { read: true });
-            });
-        });
-
-        document.getElementById("notifClear")?.addEventListener("click", async () => {
-            const updates = docs.map(d => updateDoc(doc(db, "notifications", d.id), { read: true }));
-            await Promise.all(updates);
-            dropdown.remove();
-            document.getElementById("notifCount").style.display = "none";
-        });
-
-        document.addEventListener("click", (e) => {
-            if (!dropdown.contains(e.target) && e.target.id !== "notifBell") {
-                dropdown.remove();
-            }
-        }, { once: true });
+        setTimeout(() => {
+            document.addEventListener("pointerdown", onOutside, true);
+            document.addEventListener("keydown", onKey);
+        }, 0);
     }
 
     //клик на спойлер (старые)
