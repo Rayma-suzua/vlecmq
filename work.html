@@ -119,6 +119,302 @@
     let replyingTo = null;
     let currentQuill = null;
     let currentPageId = null;
+
+    //  КАРТОЧКА ПРОИЗВЕДЕНИЯ
+    const WORK_STATUSES = {
+        "Выходит":     "#4caf50",
+        "Завершено":   "#4f6ef7",
+        "Заморожено":  "#29b6f6",
+        "Заброшено":   "#ff4f4f",
+        "Планируется": "#ff9800"
+    };
+    const WORK_RATINGS = ["0+", "6+", "12+", "16+", "18+"];
+    const workCardCache = { loaded: false, chars: [], siblings: [] };
+
+    function wcEl(tag, className, text) {
+        const el = document.createElement(tag);
+        if (className) el.className = className;
+        if (text !== undefined) el.textContent = text;
+        return el;
+    }
+
+    // персонажи и соседние произведения той же вселенной
+    async function loadWorkCardData() {
+        if (workCardCache.loaded) return workCardCache;
+        workCardCache.chars = [];
+        workCardCache.siblings = [];
+
+        if (work.universeId) {
+            const [charsSnap, worksSnap] = await Promise.all([
+                getDocs(query(collection(db, "characters"), where("universeId", "==", work.universeId))),
+                getDocs(query(collection(db, "works"), where("universeId", "==", work.universeId)))
+            ]);
+            charsSnap.forEach(d => workCardCache.chars.push({ id: d.id, name: d.data().name || "" }));
+            workCardCache.chars.sort((a, b) => a.name.localeCompare(b.name, "ru"));
+
+            worksSnap.forEach(d => {
+                const w = d.data();
+                const r = w.card?.readingOrder;
+                workCardCache.siblings.push({
+                    id: d.id,
+                    title: w.title || "",
+                    order: w.order ?? 9999,
+                    reading: typeof r === "number" ? r : null
+                });
+            });
+            workCardCache.siblings.sort((a, b) => a.order - b.order);
+        }
+
+        workCardCache.loaded = true;
+        return workCardCache;
+    }
+
+    async function renderWorkCard(cardEl) {
+        const data = await loadWorkCardData();
+        const card = work.card || {};
+        cardEl.innerHTML = "";
+
+        if (work.cover) {
+            const img = document.createElement("img");
+            img.className = "work-info-cover";
+            img.src = work.cover;
+            img.alt = "";
+            img.addEventListener("click", () => window.openLightbox?.(work.cover));
+            cardEl.appendChild(img);
+        }
+
+        const info = wcEl("div", "work-info-body");
+        info.appendChild(wcEl("div", "work-info-title", work.title || ""));
+
+        const addRow = (label, node) => {
+            const row = wcEl("div", "work-info-row");
+            row.appendChild(wcEl("span", "work-info-label", label));
+            row.appendChild(node);
+            info.appendChild(row);
+        };
+
+        // жанры
+        const genresBox = wcEl("div", "work-info-chips");
+        (card.genres || []).forEach(g => genresBox.appendChild(wcEl("span", "work-info-chip", g)));
+        if (!genresBox.children.length) genresBox.appendChild(wcEl("span", "work-info-value", "—"));
+        addRow("Жанры", genresBox);
+
+        // статус
+        const statusEl = wcEl("span", "work-info-status", card.status || "—");
+        if (card.status && WORK_STATUSES[card.status]) {
+            statusEl.style.color = WORK_STATUSES[card.status];
+            statusEl.classList.add("has-color");
+        }
+        addRow("Статус", statusEl);
+
+        // порядок прочтения
+        const reading = data.siblings
+            .filter(s => s.reading !== null)
+            .sort((a, b) => a.reading - b.reading || a.order - b.order);
+        const rIdx = reading.findIndex(s => s.id === workId);
+        const readBox = wcEl("div", "work-info-value");
+
+        if (rIdx !== -1) {
+            const total = Math.max(...reading.map(s => s.reading));
+            readBox.appendChild(wcEl("div", "", `№ ${reading[rIdx].reading} из ${total}`));
+
+            const nav = wcEl("div", "work-info-nav");
+            const prev = reading[rIdx - 1];
+            const next = reading[rIdx + 1];
+            if (prev) {
+                const a = wcEl("a", "", "← " + prev.title);
+                a.href = `work.html?id=${prev.id}`;
+                nav.appendChild(a);
+            }
+            if (next) {
+                const a = wcEl("a", "", next.title + " →");
+                a.href = `work.html?id=${next.id}`;
+                nav.appendChild(a);
+            }
+            readBox.appendChild(nav);
+        } else {
+            readBox.textContent = "—";
+        }
+        addRow("Порядок прочтения", readBox);
+
+        addRow("Возрастной рейтинг", wcEl("span", "work-info-value", card.rating || "—"));
+        addRow("Год", wcEl("span", "work-info-value", card.year || "—"));
+
+        // главные герои
+        const heroesBox = wcEl("div", "work-info-value");
+        const heroes = card.heroes || [];
+        heroes.forEach((h, i) => {
+            if (i > 0) heroesBox.appendChild(document.createTextNode(", "));
+            const current = h.id ? data.chars.find(c => c.id === h.id) : null;
+            const name = current?.name || h.name || "";
+            if (current) {
+                const a = wcEl("a", "work-info-link", name);
+                a.href = `character.html?id=${h.id}`;
+                heroesBox.appendChild(a);
+            } else {
+                heroesBox.appendChild(document.createTextNode(name));
+            }
+        });
+        if (!heroes.length) heroesBox.textContent = "—";
+        addRow("Главные герои", heroesBox);
+
+        if (auth.currentUser?.uid === ADMIN_UID) {
+            const btn = wcEl("button", "work-info-edit-btn", "✏️ Редактировать");
+            btn.type = "button";
+            btn.addEventListener("click", () => openWorkCardForm(cardEl, data));
+            info.appendChild(btn);
+        }
+
+        cardEl.appendChild(info);
+    }
+
+    function openWorkCardForm(cardEl, data) {
+        const card = work.card || {};
+        const body = cardEl.querySelector(".work-info-body");
+        body.style.display = "none";
+
+        const form = wcEl("div", "work-info-form");
+
+        const genres = wcEl("input", "auth-input");
+        genres.placeholder = "Жанры через запятую";
+        genres.value = (card.genres || []).join(", ");
+
+        const status = wcEl("select", "auth-input");
+        status.appendChild(new Option("— Статус —", ""));
+        Object.keys(WORK_STATUSES).forEach(s => status.appendChild(new Option(s, s)));
+        status.value = card.status || "";
+
+        const readingInput = wcEl("input", "auth-input");
+        readingInput.type = "number";
+        readingInput.min = "1";
+        readingInput.placeholder = "Номер для читателя (например 2)";
+        readingInput.value = typeof card.readingOrder === "number" ? card.readingOrder : "";
+
+        const rating = wcEl("select", "auth-input");
+        rating.appendChild(new Option("— Возрастной рейтинг —", ""));
+        WORK_RATINGS.forEach(r => rating.appendChild(new Option(r, r)));
+        rating.value = card.rating || "";
+
+        const year = wcEl("input", "auth-input");
+        year.placeholder = "Год (например 2024 или 2023–2025)";
+        year.value = card.year || "";
+
+        // герои
+        const heroesList = wcEl("div", "work-info-heroes-list");
+        const savedIds = new Set((card.heroes || []).filter(h => h.id).map(h => h.id));
+        data.chars.forEach(c => {
+            const label = wcEl("label", "work-info-hero-opt");
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.value = c.id;
+            cb.checked = savedIds.has(c.id);
+            label.appendChild(cb);
+            label.appendChild(wcEl("span", "", c.name));
+            heroesList.appendChild(label);
+        });
+        if (!data.chars.length) {
+            heroesList.appendChild(wcEl("div", "work-info-value", "У произведения не указана вселенная или в ней нет персонажей"));
+        }
+
+        const custom = wcEl("input", "auth-input");
+        custom.placeholder = "Свои имена через запятую";
+        custom.value = (card.heroes || []).filter(h => !h.id).map(h => h.name).join(", ");
+
+        const actions = wcEl("div", "work-info-form-actions");
+        const save = wcEl("button", "auth-btn", "Сохранить");
+        save.type = "button";
+        const cancel = wcEl("button", "nav-btn logout-btn", "Отмена");
+        cancel.type = "button";
+        actions.append(save, cancel);
+
+        form.append(
+            wcEl("div", "work-info-label", "Жанры"), genres,
+            wcEl("div", "work-info-label", "Статус"), status,
+            wcEl("div", "work-info-label", "Порядок прочтения"), readingInput,
+            wcEl("div", "work-info-label", "Возрастной рейтинг"), rating,
+            wcEl("div", "work-info-label", "Год"), year,
+            wcEl("div", "work-info-label", "Главные герои"), heroesList, custom,
+            actions
+        );
+        cardEl.appendChild(form);
+
+        cancel.addEventListener("click", () => {
+            form.remove();
+            body.style.display = "";
+        });
+
+        save.addEventListener("click", async () => {
+            const heroes = [];
+            heroesList.querySelectorAll("input:checked").forEach(cb => {
+                const c = data.chars.find(x => x.id === cb.value);
+                if (c) heroes.push({ id: c.id, name: c.name });
+            });
+            custom.value.split(",").map(s => s.trim()).filter(Boolean)
+                .forEach(name => heroes.push({ name }));
+
+            const readingNum = parseInt(readingInput.value, 10);
+
+            const newCard = {
+                genres: genres.value.split(",").map(s => s.trim()).filter(Boolean),
+                status: status.value,
+                readingOrder: Number.isInteger(readingNum) ? readingNum : null,
+                rating: rating.value,
+                year: year.value.trim(),
+                heroes
+            };
+
+            save.disabled = true;
+            save.textContent = "Сохраняем...";
+            try {
+                await updateDoc(doc(db, "works", workId), { card: newCard });
+                work.card = newCard;
+                workCardCache.loaded = false;
+                await renderWorkCard(cardEl);
+            } catch (e) {
+                console.error("work card error:", e);
+                save.disabled = false;
+                save.textContent = "Ошибка, повторить";
+            }
+        });
+    }
+
+    // вставляет / убирает
+    async function mountWorkCard(page) {
+        document.getElementById("workCardBlock")?.remove();
+        if (!page.showWorkCard) return;
+        const pageBody = document.getElementById("pageBody");
+        if (!pageBody) return;
+
+        const cardEl = wcEl("aside", "work-info-card");
+        cardEl.id = "workCardBlock";
+        pageBody.parentNode.insertBefore(cardEl, pageBody);
+        await renderWorkCard(cardEl);
+    }
+
+    function setupWorkCard(page) {
+        mountWorkCard(page);
+
+        if (auth.currentUser?.uid !== ADMIN_UID) return;
+        const row = document.querySelector("#pageContent .page-header-row");
+        if (!row) return;
+
+        const btn = wcEl("button", "edit-inline-btn", page.showWorkCard ? "Карточка: вкл" : "Карточка: выкл");
+        btn.type = "button";
+        btn.addEventListener("click", async () => {
+            const next = !page.showWorkCard;
+            btn.disabled = true;
+            await updateDoc(doc(db, "pages", page.id), { showWorkCard: next });
+            page.showWorkCard = next;
+            btn.textContent = next ? "Карточка: вкл" : "Карточка: выкл";
+            btn.disabled = false;
+            mountWorkCard(page);
+        });
+        row.appendChild(btn);
+    }
+
+
+
+
     //загрузка картинок
     async function uploadFile(file) {
         const formData = new FormData();
@@ -186,7 +482,7 @@
 
         await renderSidebar(pagesList, pages, sections, null, workId, null);
 
-        //автооткрытие страницы из URL или первой страницы
+        //автооткрытие страницы
         const targetPageId = new URLSearchParams(window.location.search).get("page");
         if (targetPageId) {
             const targetPage = pages.find(p => p.id === targetPageId);
@@ -484,7 +780,6 @@
             document.querySelectorAll(".page-nav-btn").forEach(b => b.classList.remove("active"));
             btn.classList.add("active");
             loadPage(page);
-            //закладка
             initBookmark(page.id, workId);
         });
         return btn;
@@ -611,23 +906,25 @@
         );
 
         content.innerHTML = `
-    ${page.cover ? `<img src="${page.cover}" class="page-cover-img">` : ""}
-    <div class="page-header-row">
-        <h1 class="page-title">${page.title}</h1>
-        ${auth.currentUser?.uid === ADMIN_UID ? `<button class="edit-inline-btn" id="editInlineBtn">Редактировать</button>` : ""}
-        <button class="bookmark-btn" id="bookmarkBtn" data-page-id="${page.id}">🔖</button>
-    </div>
-    <div class="page-body" id="pageBody">${displayContent}</div>
-    <div class="page-update-info">
-    <div class="page-update-line"></div>
-    <span>
+            ${page.cover ? `<img src="${page.cover}" class="page-cover-img">` : ""}
+            <div class="page-header-row">
+                <h1 class="page-title">${page.title}</h1>
+                ${auth.currentUser?.uid === ADMIN_UID ? `<button class="edit-inline-btn" id="editInlineBtn">Редактировать</button>` : ""}
+                <button class="bookmark-btn" id="bookmarkBtn" data-page-id="${page.id}">🔖</button>
+            </div>
+            <div class="page-body" id="pageBody">${displayContent}</div>
+            <div class="page-update-info">
+            <div class="page-update-line"></div>
+            <span>
             Обновлено: ${
             page.updatedAt?.toDate
                 ? page.updatedAt.toDate().toLocaleDateString("ru-RU")
                 : "—"
         }
-        </span>
-    </div>
+            </span>
+        </div>
+
+
     ${auth.currentUser?.uid === ADMIN_UID ? `
         <div class="edit-toolbar" id="editToolbar" style="display:none">
             <div id="inlineEditor"></div>
@@ -646,6 +943,8 @@
         }, 100);
 
         initBookmark(page.id, workId);
+        setupWorkCard(page);
+
         //РЕДАКТОР АДМИНА
         if (auth.currentUser?.uid !== ADMIN_UID) return;
 
