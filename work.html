@@ -138,7 +138,7 @@
         return el;
     }
 
-    // персонажи и соседние произведения той же вселенной
+    //персонажи и соседние произведения той же вселенной
     async function loadWorkCardData() {
         if (workCardCache.loaded) return workCardCache;
         workCardCache.chars = [];
@@ -193,13 +193,13 @@
             info.appendChild(row);
         };
 
-        // жанры
+        //жанры
         const genresBox = wcEl("div", "work-info-chips");
         (card.genres || []).forEach(g => genresBox.appendChild(wcEl("span", "work-info-chip", g)));
         if (!genresBox.children.length) genresBox.appendChild(wcEl("span", "work-info-value", "—"));
         addRow("Жанры", genresBox);
 
-        // статус
+        //статус
         const statusEl = wcEl("span", "work-info-status", card.status || "—");
         if (card.status && WORK_STATUSES[card.status]) {
             statusEl.style.color = WORK_STATUSES[card.status];
@@ -207,7 +207,7 @@
         }
         addRow("Статус", statusEl);
 
-        // порядок прочтения
+        //порядок прочтения
         const reading = data.siblings
             .filter(s => s.reading !== null)
             .sort((a, b) => a.reading - b.reading || a.order - b.order);
@@ -240,7 +240,7 @@
         addRow("Возрастной рейтинг", wcEl("span", "work-info-value", card.rating || "—"));
         addRow("Год", wcEl("span", "work-info-value", card.year || "—"));
 
-        // главные герои
+        //главные герои
         const heroesBox = wcEl("div", "work-info-value");
         const heroes = card.heroes || [];
         heroes.forEach((h, i) => {
@@ -287,7 +287,7 @@
         const readingInput = wcEl("input", "auth-input");
         readingInput.type = "number";
         readingInput.min = "1";
-        readingInput.placeholder = "Номер для читателя (например 2)";
+        readingInput.placeholder = "Номер для читателя";
         readingInput.value = typeof card.readingOrder === "number" ? card.readingOrder : "";
 
         const rating = wcEl("select", "auth-input");
@@ -296,10 +296,10 @@
         rating.value = card.rating || "";
 
         const year = wcEl("input", "auth-input");
-        year.placeholder = "Год (например 2024 или 2023–2025)";
+        year.placeholder = "Год";
         year.value = card.year || "";
 
-        // герои
+        //герои
         const heroesList = wcEl("div", "work-info-heroes-list");
         const savedIds = new Set((card.heroes || []).filter(h => h.id).map(h => h.id));
         data.chars.forEach(c => {
@@ -317,7 +317,7 @@
         }
 
         const custom = wcEl("input", "auth-input");
-        custom.placeholder = "Свои имена через запятую";
+        custom.placeholder = "Другое через запятую";
         custom.value = (card.heroes || []).filter(h => !h.id).map(h => h.name).join(", ");
 
         const actions = wcEl("div", "work-info-form-actions");
@@ -373,12 +373,12 @@
             } catch (e) {
                 console.error("work card error:", e);
                 save.disabled = false;
-                save.textContent = "Ошибка, повторить";
+                save.textContent = "Ошибка, повтори";
             }
         });
     }
 
-    // вставляет / убирает
+    //вставляет / убирает
     async function mountWorkCard(page) {
         document.getElementById("workCardBlock")?.remove();
         if (!page.showWorkCard) return;
@@ -398,22 +398,569 @@
         const row = document.querySelector("#pageContent .page-header-row");
         if (!row) return;
 
-        const btn = wcEl("button", "edit-inline-btn", page.showWorkCard ? "Карточка: вкл" : "Карточка: выкл");
+        const btn = wcEl("button", "edit-inline-btn", page.showWorkCard ? "КП: вкл" : "КП: выкл");
         btn.type = "button";
         btn.addEventListener("click", async () => {
             const next = !page.showWorkCard;
             btn.disabled = true;
             await updateDoc(doc(db, "pages", page.id), { showWorkCard: next });
             page.showWorkCard = next;
-            btn.textContent = next ? "Карточка: вкл" : "Карточка: выкл";
+            btn.textContent = next ? "КП: вкл" : "КП: выкл";
             btn.disabled = false;
             mountWorkCard(page);
         });
         row.appendChild(btn);
     }
 
+    // КАРТОЧКА КЛАНА
+    function clanWrapHidden(node, hidden) {
+        if (!hidden) return node;
+        const wrap = wcEl("div", "clan-hide hidden");
+        wrap.appendChild(wcEl("span", "clan-hide-plaque", "[ Спойлер ]"));
+        const content = wcEl("div", "clan-hide-content");
+        content.appendChild(node);
+        wrap.appendChild(content);
+        wrap.addEventListener("click", (e) => {
+            if (e.target.closest("a, .spoiler")) return;
+            wrap.classList.toggle("hidden");
+        });
+        return wrap;
+    }
 
+    function clanRich(html) {
+        const d = wcEl("div", "clan-rich");
+        d.innerHTML = html;
+        return d;
+    }
 
+    function renderClanCard(cardEl, clan, pageTitle) {
+        cardEl.innerHTML = "";
+        const hide = clan.hide || {};
+        const norm = s => String(s || "").trim().toLowerCase().replace(/\s+/g, " ");
+
+        //печать клана
+        if (clan.seal) {
+            const img = document.createElement("img");
+            img.className = "clan-seal";
+            img.src = clan.seal;
+            img.alt = "";
+            img.addEventListener("click", () => window.openLightbox?.(clan.seal));
+            cardEl.appendChild(img);
+        }
+
+        //шапка
+        const showName = !!clan.name && norm(clan.name) !== norm(pageTitle);
+        const head = wcEl("div", "clan-head");
+
+        if (showName || clan.glyph) {
+            const nameEl = wcEl("h2", showName ? "clan-name" : "clan-name clan-name-glyph-only");
+            if (showName) nameEl.appendChild(document.createTextNode(clan.name));
+            if (clan.glyph) nameEl.appendChild(wcEl("span", "clan-glyph", clan.glyph));
+            head.appendChild(nameEl);
+        }
+
+        //разбор
+        if (clan.breakdown) {
+            const box = wcEl("div", "clan-breakdown");
+            clan.breakdown.split("\n").map(s => s.trim()).filter(Boolean)
+                .forEach(line => box.appendChild(wcEl("div", "clan-breakdown-line", line)));
+            head.appendChild(box);
+        }
+
+        //перевод
+        if (clan.translation) {
+            head.appendChild(wcEl("div", "clan-translation", `«${clan.translation}»`));
+        }
+
+        if (head.children.length) cardEl.appendChild(clanWrapHidden(head, hide.title));
+
+        //описание
+        if (clan.description) {
+            const sec = wcEl("section", "clan-section");
+            sec.appendChild(clanWrapHidden(clanRich(clan.description), hide.description));
+            cardEl.appendChild(sec);
+        }
+
+        //местонахождение
+        if (clan.location) {
+            const sec = wcEl("section", "clan-section clan-section-tight");
+            const row = wcEl("div", "clan-attr");
+            row.appendChild(wcEl("span", "clan-attr-label", "Местонахождение:"));
+            row.appendChild(clanWrapHidden(clanRich(clan.location), hide.location));
+            sec.appendChild(row);
+            cardEl.appendChild(sec);
+        }
+
+        //ветви плитки
+        const branches = (clan.branches || []).filter(b => b.title || b.text);
+        if (branches.length) {
+            const sec = wcEl("section", "clan-section");
+            sec.appendChild(wcEl("h3", "clan-section-title", "Ветви"));
+            const grid = wcEl("div", "clan-branches-grid");
+
+            branches.forEach(b => {
+                const tile = wcEl("div", "clan-branch clan-tile");
+                const titleNode = b.title ? wcEl("div", "clan-branch-title", b.title) : null;
+                const textNode = b.text ? clanRich(b.text) : null;
+                const body = wcEl("div", "clan-tile-body");
+
+                if (b.hideTitle && b.hideText && titleNode && textNode) {
+                    const inner = wcEl("div");
+                    inner.append(titleNode, textNode);
+                    body.appendChild(clanWrapHidden(inner, true));
+                    tile.appendChild(body);
+                } else {
+                    if (titleNode) tile.appendChild(clanWrapHidden(titleNode, b.hideTitle));
+                    if (textNode) {
+                        body.appendChild(clanWrapHidden(textNode, b.hideText));
+                        tile.appendChild(body);
+                    }
+                }
+
+                const isLong = !!textNode && (
+                    textNode.textContent.length > 200 ||
+                    textNode.querySelectorAll("p").length > 3
+                );
+
+                if (isLong) {
+                    tile.classList.add("is-long");
+                    const more = wcEl("div", "clan-tile-more", "Развернуть ▾");
+                    tile.appendChild(more);
+
+                    const refresh = () => {
+                        const sealed = !!body.querySelector(".clan-hide.hidden");
+                        tile.classList.toggle("is-sealed", sealed);
+                        if (sealed) tile.classList.remove("is-open");
+                        more.textContent = tile.classList.contains("is-open") ? "Свернуть ▴" : "Развернуть ▾";
+                    };
+                    refresh();
+
+                    tile.addEventListener("click", (e) => {
+                        refresh();
+                        if (tile.classList.contains("is-sealed")) return;
+                        if (e.target.closest("a, .spoiler, .clan-hide")) return;
+                        if (String(window.getSelection()).length > 0) return;
+
+                        clanToggleTile(grid, tile, () => {
+                            tile.classList.toggle("is-open");
+                            refresh();
+                        });
+
+                        if (tile.classList.contains("is-open")) {
+                            tile.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                        }
+                    });
+                }
+
+                grid.appendChild(tile);
+            });
+
+            sec.appendChild(grid);
+            cardEl.appendChild(sec);
+        }
+
+        //символика и атрибутика
+        const attrs = [
+            ["Последователи", clan.followers, hide.followers],
+            ["Символ", clan.symbol, hide.symbol],
+            ["Цвета", clan.colors, hide.colors]
+        ].filter(a => a[1]);
+        if (attrs.length) {
+            const sec = wcEl("section", "clan-section");
+            sec.appendChild(wcEl("h3", "clan-section-title", "Символика и атрибутика"));
+            attrs.forEach(([label, html, hidden]) => {
+                const row = wcEl("div", "clan-attr");
+                row.appendChild(wcEl("span", "clan-attr-label", label + ":"));
+                row.appendChild(clanWrapHidden(clanRich(html), hidden));
+                sec.appendChild(row);
+            });
+            cardEl.appendChild(sec);
+        }
+    }
+
+    //АНИМАТЭК
+    function clanToggleTile(grid, tile, change) {
+        const tiles = [...grid.children];
+        const before = new Map(tiles.map(t => [t, t.getBoundingClientRect()]));
+
+        change();
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+        const opts = { duration: 340, easing: "cubic-bezier(0.22, 0.8, 0.24, 1)" };
+
+        tiles.forEach(t => {
+            const a = before.get(t);
+            const b = t.getBoundingClientRect();
+            const dx = a.left - b.left;
+            const dy = a.top - b.top;
+
+            if (t === tile) {
+                const growX = Math.max(0, b.width - a.width);
+                const growY = Math.max(0, b.height - a.height);
+
+                tile.style.zIndex = "2";
+                const anim = tile.animate([
+                    {
+                        transform: `translate(${dx}px, ${dy}px)`,
+                        clipPath: `inset(0px ${growX}px ${growY}px 0px)`,
+                        opacity: 0.7
+                    },
+                    {
+                        transform: "translate(0px, 0px)",
+                        clipPath: "inset(0px 0px 0px 0px)",
+                        opacity: 1
+                    }
+                ], opts);
+                anim.onfinish = anim.oncancel = () => { tile.style.zIndex = ""; };
+            } else if (dx || dy) {
+                t.animate([
+                    { transform: `translate(${dx}px, ${dy}px)` },
+                    { transform: "translate(0px, 0px)" }
+                ], opts);
+            }
+        });
+    }
+
+    function mountClanCard(page) {
+        document.getElementById("clanCardBlock")?.remove();
+        if (!page.clan) return;
+        const pageBody = document.getElementById("pageBody");
+        if (!pageBody) return;
+
+        const cardEl = wcEl("section", "clan-card");
+        cardEl.id = "clanCardBlock";
+        pageBody.parentNode.insertBefore(cardEl, pageBody);
+        renderClanCard(cardEl, page.clan, page.title);
+
+        if (typeof initTooltips === "function") initTooltips(db, "#clanCardBlock");
+    }
+
+    function setupClanCard(page) {
+        mountClanCard(page);
+
+        if (auth.currentUser?.uid !== ADMIN_UID) return;
+        const row = document.querySelector("#pageContent .page-header-row");
+        if (!row) return;
+
+        const btn = wcEl("button", "edit-inline-btn", page.clan ? "КК: изменить" : "КК: заполнить");
+        btn.type = "button";
+        btn.addEventListener("click", () => openClanForm(page, btn));
+        row.appendChild(btn);
+    }
+
+    //большое окно заполнения
+    function openClanForm(page, openerBtn) {
+        if (document.getElementById("clanModal")) return;
+        const clan = page.clan || {};
+        const hide = clan.hide || {};
+
+        const overlay = wcEl("div", "clan-modal");
+        overlay.id = "clanModal";
+        const dialog = wcEl("div", "clan-dialog");
+
+        const header = wcEl("div", "clan-dialog-header");
+        header.appendChild(wcEl("div", "clan-dialog-title", "Карточка клана"));
+        const closeBtn = wcEl("button", "clan-dialog-close", "✕");
+        closeBtn.type = "button";
+        header.appendChild(closeBtn);
+
+        const body = wcEl("div", "clan-dialog-body");
+        const footer = wcEl("div", "clan-dialog-footer");
+        dialog.append(header, body, footer);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+        document.body.style.overflow = "hidden";
+
+        function close() {
+            overlay.remove();
+            document.body.style.overflow = "";
+        }
+        closeBtn.addEventListener("click", close);
+
+        //поле скрыть под спойлер
+        function field(label, control, hideLabel, hideValue) {
+            const box = wcEl("div", "clan-field");
+            const top = wcEl("div", "clan-field-top");
+            top.appendChild(wcEl("span", "clan-field-label", label));
+            let cb = null;
+            if (hideLabel) {
+                const l = wcEl("label", "clan-hide-opt");
+                cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = !!hideValue;
+                l.appendChild(cb);
+                l.appendChild(document.createTextNode(hideLabel));
+                top.appendChild(l);
+            }
+            box.append(top, control);
+            body.appendChild(box);
+            return cb;
+        }
+
+        function textInput(placeholder, value) {
+            const i = wcEl("input", "auth-input");
+            i.placeholder = placeholder;
+            i.value = value || "";
+            return i;
+        }
+
+        function textArea(placeholder, value, rows) {
+            const t = wcEl("textarea", "auth-input");
+            t.placeholder = placeholder;
+            t.rows = rows || 3;
+            t.value = value || "";
+            t.style.resize = "vertical";
+            return t;
+        }
+
+        //мини-редактор
+        function newMiniHost(minHeight) {
+            const host = wcEl("div", "clan-mini");
+            host.style.setProperty("--clan-h", minHeight + "px");
+            return host;
+        }
+
+        function initMini(host, html) {
+            const tb = wcEl("div", "clan-mini-toolbar");
+            tb.innerHTML = `
+            <button type="button" class="ql-bold"></button>
+            <button type="button" class="ql-italic"></button>
+            <button type="button" class="ql-underline"></button>
+            <button type="button" class="ql-link"></button>
+            <button type="button" class="clan-spoiler-btn" title="Спойлер">👁</button>
+        `;
+            const ed = wcEl("div", "clan-mini-editor");
+            host.append(tb, ed);
+
+            const q = new Quill(ed, { theme: "snow", modules: { toolbar: tb } });
+            q.root.innerHTML = html || "";
+
+            const sp = tb.querySelector(".clan-spoiler-btn");
+            if (window.setupCommentSpoiler) window.setupCommentSpoiler(q, sp);
+            else sp.style.display = "none";
+            return q;
+        }
+
+        function richField(label, html, minHeight, hideLabel, hideValue) {
+            const host = newMiniHost(minHeight);
+            const cb = field(label, host, hideLabel, hideValue);
+            const q = initMini(host, html);
+            return { q, cb };
+        }
+
+        //печать клана
+        let sealUrl = clan.seal || "";
+        const sealWrap = wcEl("div", "clan-seal-form");
+        const sealPreview = document.createElement("img");
+        sealPreview.className = "clan-seal-preview";
+        const sealFile = document.createElement("input");
+        sealFile.type = "file";
+        sealFile.accept = "image/*";
+        sealFile.style.display = "none";
+        const sealPick = wcEl("button", "nav-btn", "Выбрать картинку");
+        sealPick.type = "button";
+        const sealRemove = wcEl("button", "nav-btn logout-btn", "Убрать");
+        sealRemove.type = "button";
+        sealWrap.append(sealPreview, sealPick, sealRemove, sealFile);
+
+        function refreshSeal() {
+            if (sealUrl) {
+                sealPreview.src = sealUrl;
+                sealPreview.style.display = "block";
+            } else {
+                sealPreview.removeAttribute("src");
+                sealPreview.style.display = "none";
+            }
+            sealRemove.style.display = sealUrl ? "" : "none";
+        }
+        sealPick.addEventListener("click", () => sealFile.click());
+        sealRemove.addEventListener("click", () => { sealUrl = ""; refreshSeal(); });
+        sealFile.addEventListener("change", async () => {
+            const file = sealFile.files[0];
+            if (!file) return;
+            sealPick.textContent = "Загрузка...";
+            try {
+                sealUrl = await uploadFile(file);
+            } catch (e) {
+                console.error("seal upload error:", e);
+            }
+            sealPick.textContent = "Выбрать картинку";
+            sealFile.value = "";
+            refreshSeal();
+        });
+        refreshSeal();
+        field("Печать клана (картинка)", sealWrap);
+
+        //название и иероглифы
+        const nameInput = textInput("Название клана", clan.name);
+        const hideTitleCb = field("Название клана", nameInput,
+            " скрыть название, иероглифы и разбор под спойлер", hide.title);
+
+        const glyphInput = textInput("Иероглифы", clan.glyph);
+        field("Иероглифы", glyphInput);
+
+        const breakdownInput = textArea("Каждый иероглиф с новой строки", clan.breakdown, 3);
+        field("Разбор иероглифов", breakdownInput);
+
+        const translationInput = textInput("Перевод", clan.translation);
+        field("Перевод", translationInput);
+
+        //текст
+        const description = richField("Описание", clan.description, 150, " скрыть под спойлер", hide.description);
+        const place = richField("Местонахождение", clan.location, 60, " скрыть под спойлер", hide.location);
+
+        //ветви плитки
+        const branches = (clan.branches || []).filter(b => b.title || b.text);
+        if (branches.length) {
+            const sec = wcEl("section", "clan-section");
+            sec.appendChild(wcEl("h3", "clan-section-title", "Ветви"));
+            const grid = wcEl("div", "clan-branches-grid");
+
+            branches.forEach(b => {
+                const item = wcEl("div", "clan-branch");
+                const titleNode = b.title ? wcEl("div", "clan-branch-title", b.title) : null;
+                const textNode = b.text ? clanRich(b.text) : null;
+                const isLong = !!textNode && (
+                    textNode.textContent.length > 200 ||
+                    textNode.querySelectorAll("p").length > 3
+                );
+
+                if (b.hideTitle && b.hideText && titleNode && textNode) {
+                    const inner = wcEl("div");
+                    inner.append(titleNode, textNode);
+                    const bodyEl = wcEl("div", "clan-branch-body");
+                    bodyEl.appendChild(clanWrapHidden(inner, true));
+                    item.appendChild(bodyEl);
+                } else {
+                    if (titleNode) item.appendChild(clanWrapHidden(titleNode, b.hideTitle));
+                    if (textNode) {
+                        const bodyEl = wcEl("div", "clan-branch-body");
+                        bodyEl.appendChild(clanWrapHidden(textNode, b.hideText));
+                        item.appendChild(bodyEl);
+                    }
+                }
+
+                if (isLong) {
+                    item.classList.add("clan-expandable");
+                    item.appendChild(wcEl("div", "clan-branch-more", "Развернуть ▾"));
+
+                    item.addEventListener("click", (e) => {
+                        if (e.target.closest("a, .spoiler, .clan-hide")) return;
+                        if (item.querySelector(".clan-hide.hidden")) return;
+                        if (String(window.getSelection()).length > 0) return;
+
+                        const open = item.classList.toggle("expanded");
+                        item.querySelector(".clan-branch-more").textContent = open ? "Свернуть ▴" : "Развернуть ▾";
+                        if (open) item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+                    });
+                }
+
+                grid.appendChild(item);
+            });
+
+            sec.appendChild(grid);
+            cardEl.appendChild(sec);
+        }
+
+        //символика и атрибутика
+        body.appendChild(wcEl("div", "clan-form-group", "Символика и атрибутика"));
+        const followers = richField("Последователи", clan.followers, 60, " скрыть под спойлер", hide.followers);
+        const symbol = richField("Символ", clan.symbol, 60, " скрыть под спойлер", hide.symbol);
+        const colors = richField("Цвета", clan.colors, 60, " скрыть под спойлер", hide.colors);
+
+        //кнопки внизу
+        const saveBtn = wcEl("button", "auth-btn", "Сохранить");
+        saveBtn.type = "button";
+        const cancelBtn = wcEl("button", "nav-btn logout-btn", "Отмена");
+        cancelBtn.type = "button";
+        const msg = wcEl("span", "clan-dialog-msg");
+        footer.append(saveBtn, cancelBtn, msg);
+        cancelBtn.addEventListener("click", close);
+
+        if (page.clan) {
+            const delBtn = wcEl("button", "delete-btn clan-delete", "Удалить карточку");
+            delBtn.type = "button";
+            delBtn.addEventListener("click", async () => {
+                if (!confirm("Удалить карточку клана с этой страницы?")) return;
+                try {
+                    await updateDoc(doc(db, "pages", page.id), { clan: null });
+                    page.clan = null;
+                    mountClanCard(page);
+                    if (openerBtn) openerBtn.textContent = "КК: заполнить";
+                    close();
+                } catch (e) {
+                    console.error("clan delete error:", e);
+                    msg.textContent = "Ошибка: " + e.message;
+                }
+            });
+            footer.appendChild(delBtn);
+        }
+
+        function richHtml(q) {
+            if (!q.getText().trim() && !q.root.querySelector("img")) return "";
+            const tmp = document.createElement("div");
+            tmp.innerHTML = q.root.innerHTML;
+            tmp.querySelectorAll(".spoiler").forEach(s => s.classList.add("hidden"));
+            return tmp.innerHTML.trim();
+        }
+
+        saveBtn.addEventListener("click", async () => {
+            const branches = [...branchesBox.children]
+                .map(n => n._entry)
+                .filter(Boolean)
+                .map(e => ({
+                    title: e.title.value.trim(),
+                    text: richHtml(e.q),
+                    hideTitle: e.hideTitle.checked,
+                    hideText: e.hideText.checked
+                }))
+                .filter(b => b.title || b.text);
+
+            const newClan = {
+                seal: sealUrl,
+                name: nameInput.value.trim(),
+                glyph: glyphInput.value.trim(),
+                breakdown: breakdownInput.value.trim(),
+                translation: translationInput.value.trim(),
+                description: richHtml(description.q),
+                location: richHtml(place.q),
+                branches,
+                followers: richHtml(followers.q),
+                symbol: richHtml(symbol.q),
+                colors: richHtml(colors.q),
+                hide: {
+                    title: hideTitleCb.checked,
+                    description: description.cb.checked,
+                    location: place.cb.checked,
+                    followers: followers.cb.checked,
+                    symbol: symbol.cb.checked,
+                    colors: colors.cb.checked
+                }
+            };
+
+            if (!newClan.name) {
+                msg.textContent = "Название клана нада";
+                return;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = "Сохранение...";
+            msg.textContent = "";
+            try {
+                await updateDoc(doc(db, "pages", page.id), { clan: newClan });
+                page.clan = newClan;
+                mountClanCard(page);
+                if (openerBtn) openerBtn.textContent = "КК: изменить";
+                close();
+            } catch (e) {
+                console.error("clan save error:", e);
+                msg.textContent = "Ошибка: " + e.message;
+                saveBtn.disabled = false;
+                saveBtn.textContent = "Сохранить";
+            }
+        });
+    }
+    //*--------------------------------------*
 
     //загрузка картинок
     async function uploadFile(file) {
@@ -944,6 +1491,8 @@
 
         initBookmark(page.id, workId);
         setupWorkCard(page);
+        setupClanCard(page);
+        //*--------------------------------------------*
 
         //РЕДАКТОР АДМИНА
         if (auth.currentUser?.uid !== ADMIN_UID) return;
