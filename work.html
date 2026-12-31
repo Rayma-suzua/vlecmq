@@ -648,7 +648,6 @@
         row.appendChild(btn);
     }
 
-    //большое окно заполнения
     function openClanForm(page, openerBtn) {
         if (document.getElementById("clanModal")) return;
         const clan = page.clan || {};
@@ -677,7 +676,7 @@
         }
         closeBtn.addEventListener("click", close);
 
-        //поле скрыть под спойлер
+        //поле с подписью
         function field(label, control, hideLabel, hideValue) {
             const box = wcEl("div", "clan-field");
             const top = wcEl("div", "clan-field-top");
@@ -748,7 +747,7 @@
             return { q, cb };
         }
 
-        //печать клана
+        //печать
         let sealUrl = clan.seal || "";
         const sealWrap = wcEl("div", "clan-seal-form");
         const sealPreview = document.createElement("img");
@@ -778,7 +777,7 @@
         sealFile.addEventListener("change", async () => {
             const file = sealFile.files[0];
             if (!file) return;
-            sealPick.textContent = "Загрузка...";
+            sealPick.textContent = "Загружаем...";
             try {
                 sealUrl = await uploadFile(file);
             } catch (e) {
@@ -794,73 +793,78 @@
         //название и иероглифы
         const nameInput = textInput("Название клана", clan.name);
         const hideTitleCb = field("Название клана", nameInput,
-            " скрыть название, иероглифы и разбор под спойлер", hide.title);
+            " ", hide.title);
 
-        const glyphInput = textInput("Иероглифы", clan.glyph);
+        const glyphInput = textInput("Иероглифы, например 雲花", clan.glyph);
         field("Иероглифы", glyphInput);
 
         const breakdownInput = textArea("Каждый иероглиф с новой строки", clan.breakdown, 3);
-        field("Разбор иероглифов", breakdownInput);
+        field("Разбор иероглифов (каждый с новой строки)", breakdownInput);
 
         const translationInput = textInput("Перевод", clan.translation);
         field("Перевод", translationInput);
 
-        //текст
+        //текст-
         const description = richField("Описание", clan.description, 150, " скрыть под спойлер", hide.description);
         const place = richField("Местонахождение", clan.location, 60, " скрыть под спойлер", hide.location);
 
-        //ветви плитки
-        const branches = (clan.branches || []).filter(b => b.title || b.text);
-        if (branches.length) {
-            const sec = wcEl("section", "clan-section");
-            sec.appendChild(wcEl("h3", "clan-section-title", "Ветви"));
-            const grid = wcEl("div", "clan-branches-grid");
+        //ветви
+        const branchesBox = wcEl("div", "clan-branches");
+        const addBranchBtn = wcEl("button", "nav-btn", "＋ Добавить ветвь");
+        addBranchBtn.type = "button";
+        const branchesWrap = wcEl("div", "clan-branches-wrap");
+        branchesWrap.append(branchesBox, addBranchBtn);
+        field("Ветви", branchesWrap);
 
-            branches.forEach(b => {
-                const item = wcEl("div", "clan-branch");
-                const titleNode = b.title ? wcEl("div", "clan-branch-title", b.title) : null;
-                const textNode = b.text ? clanRich(b.text) : null;
-                const isLong = !!textNode && (
-                    textNode.textContent.length > 200 ||
-                    textNode.querySelectorAll("p").length > 3
-                );
+        function addBranch(data) {
+            data = data || {};
+            const item = wcEl("div", "clan-branch-form");
 
-                if (b.hideTitle && b.hideText && titleNode && textNode) {
-                    const inner = wcEl("div");
-                    inner.append(titleNode, textNode);
-                    const bodyEl = wcEl("div", "clan-branch-body");
-                    bodyEl.appendChild(clanWrapHidden(inner, true));
-                    item.appendChild(bodyEl);
-                } else {
-                    if (titleNode) item.appendChild(clanWrapHidden(titleNode, b.hideTitle));
-                    if (textNode) {
-                        const bodyEl = wcEl("div", "clan-branch-body");
-                        bodyEl.appendChild(clanWrapHidden(textNode, b.hideText));
-                        item.appendChild(bodyEl);
-                    }
-                }
+            const top = wcEl("div", "clan-branch-form-top");
+            const title = textInput("Название ветви", data.title);
+            const tools = wcEl("div", "clan-branch-tools");
+            const up = wcEl("button", "clan-mini-btn", "↑");
+            const down = wcEl("button", "clan-mini-btn", "↓");
+            const del = wcEl("button", "clan-mini-btn clan-mini-btn-del", "✕");
+            [up, down, del].forEach(b => { b.type = "button"; });
+            tools.append(up, down, del);
+            top.append(title, tools);
 
-                if (isLong) {
-                    item.classList.add("clan-expandable");
-                    item.appendChild(wcEl("div", "clan-branch-more", "Развернуть ▾"));
+            const opts = wcEl("div", "clan-branch-opts");
+            const makeOpt = (text, value) => {
+                const l = wcEl("label", "clan-hide-opt");
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.checked = !!value;
+                l.appendChild(cb);
+                l.appendChild(document.createTextNode(text));
+                opts.appendChild(l);
+                return cb;
+            };
+            const hideTitle = makeOpt(" скрыть название", data.hideTitle);
+            const hideText = makeOpt(" скрыть текст", data.hideText);
 
-                    item.addEventListener("click", (e) => {
-                        if (e.target.closest("a, .spoiler, .clan-hide")) return;
-                        if (item.querySelector(".clan-hide.hidden")) return;
-                        if (String(window.getSelection()).length > 0) return;
+            const host = newMiniHost(90);
+            item.append(top, opts, host);
+            branchesBox.appendChild(item);
+            const q = initMini(host, data.text);
 
-                        const open = item.classList.toggle("expanded");
-                        item.querySelector(".clan-branch-more").textContent = open ? "Свернуть ▴" : "Развернуть ▾";
-                        if (open) item.scrollIntoView({ block: "nearest", behavior: "smooth" });
-                    });
-                }
+            item._entry = { title, q, hideTitle, hideText };
 
-                grid.appendChild(item);
+            up.addEventListener("click", () => {
+                const prev = item.previousElementSibling;
+                if (prev) branchesBox.insertBefore(item, prev);
             });
-
-            sec.appendChild(grid);
-            cardEl.appendChild(sec);
+            down.addEventListener("click", () => {
+                const next = item.nextElementSibling;
+                if (next) branchesBox.insertBefore(next, item);
+            });
+            del.addEventListener("click", () => {
+                if (confirm("Удалить эту ветвь?")) item.remove();
+            });
         }
+        (clan.branches || []).forEach(b => addBranch(b));
+        addBranchBtn.addEventListener("click", () => addBranch());
 
         //символика и атрибутика
         body.appendChild(wcEl("div", "clan-form-group", "Символика и атрибутика"));
@@ -939,7 +943,7 @@
             };
 
             if (!newClan.name) {
-                msg.textContent = "Название клана нада";
+                msg.textContent = "Название клана";
                 return;
             }
 
